@@ -7,6 +7,8 @@ import {
   Pencil,
   PenTool,
   Download,
+  ZoomIn,
+  ZoomOut,
   Trash2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -35,6 +37,9 @@ interface ToolbarProps {
   onDownloadPDF: () => void;
   onDownloadImage: () => void;
   onClearAll: () => void;
+  scale: number;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
 }
 
 const tools: { id: Tool; icon: React.ReactNode; label: string }[] = [
@@ -64,6 +69,9 @@ export function Toolbar({
   onDownloadPDF,
   onDownloadImage,
   onClearAll,
+  scale,
+  onZoomIn,
+  onZoomOut,
 }: ToolbarProps) {
   return (
     <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 animate-fade-in">
@@ -181,6 +189,19 @@ export function Toolbar({
             )}
           </div>
         )}
+
+        {/* Zoom Controls */}
+        <div className="flex items-center gap-1 border-r border-border pr-2 mr-2">
+          <ToolButton title="הקטן" onClick={onZoomOut}>
+            <ZoomOut className="w-4 h-4" />
+          </ToolButton>
+          <span className="text-xs text-muted-foreground min-w-[3rem] text-center">
+            {Math.round(scale * 100)}%
+          </span>
+          <ToolButton title="הגדל" onClick={onZoomIn}>
+            <ZoomIn className="w-4 h-4" />
+          </ToolButton>
+        </div>
 
         {/* Actions */}
         <div className="flex items-center gap-1 border-r border-border pr-2 mr-2">
