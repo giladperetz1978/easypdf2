@@ -14,7 +14,7 @@ export function PDFEditor() {
   const [file, setFile] = useState<File | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
-  const [scale] = useState(1.5);
+  const [scale, setScale] = useState(1.5);
   const [signatureModalOpen, setSignatureModalOpen] = useState(false);
   const [pendingSignaturePos, setPendingSignaturePos] = useState<{x: number, y: number} | null>(null);
 
@@ -91,6 +91,9 @@ export function PDFEditor() {
         onDownloadPDF={handleDownloadPDF}
         onDownloadImage={handleDownloadImage}
         onClearAll={() => { clearAll(); toast.success('כל ההערות נמחקו'); }}
+        scale={scale}
+        onZoomIn={() => setScale(s => Math.min(3, s + 0.25))}
+        onZoomOut={() => setScale(s => Math.max(0.5, s - 0.25))}
       />
 
       <PDFViewer
