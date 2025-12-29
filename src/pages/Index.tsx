@@ -1,7 +1,7 @@
 import { PDFEditor } from '@/components/pdf/PDFEditor';
 
-const Index = () => {
+function Index() {
   return <PDFEditor />;
-};
+}
 
 export default Index;
