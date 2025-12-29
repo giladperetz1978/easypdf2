@@ -1,0 +1,235 @@
+import React from 'react';
+import {
+  MousePointer2,
+  Type,
+  X,
+  Check,
+  Pencil,
+  PenTool,
+  Download,
+  Trash2,
+} from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
+import { Slider } from '@/components/ui/slider';
+import type { Tool } from '@/types/pdf';
+
+interface ToolbarProps {
+  activeTool: Tool;
+  onToolChange: (tool: Tool) => void;
+  fontSize: number;
+  onFontSizeChange: (size: number) => void;
+  markSize: number;
+  onMarkSizeChange: (size: number) => void;
+  strokeWidth: number;
+  onStrokeWidthChange: (width: number) => void;
+  hasSignature: boolean;
+  onUseSignature: () => void;
+  onCreateSignature: () => void;
+  onDeleteSignature: () => void;
+  onDownloadPDF: () => void;
+  onDownloadImage: () => void;
+  onClearAll: () => void;
+}
+
+const tools: { id: Tool; icon: React.ReactNode; label: string }[] = [
+  { id: 'select', icon: <MousePointer2 className="w-4 h-4" />, label: 'בחירה' },
+  { id: 'text', icon: <Type className="w-4 h-4" />, label: 'טקסט' },
+  { id: 'markX', icon: <X className="w-4 h-4" />, label: 'סמן X' },
+  { id: 'markV', icon: <Check className="w-4 h-4" />, label: 'סמן V' },
+  { id: 'draw', icon: <Pencil className="w-4 h-4" />, label: 'ציור' },
+  { id: 'signature', icon: <PenTool className="w-4 h-4" />, label: 'חתימה' },
+];
+
+const markSizes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+
+export function Toolbar({
+  activeTool,
+  onToolChange,
+  fontSize,
+  onFontSizeChange,
+  markSize,
+  onMarkSizeChange,
+  strokeWidth,
+  onStrokeWidthChange,
+  hasSignature,
+  onUseSignature,
+  onCreateSignature,
+  onDeleteSignature,
+  onDownloadPDF,
+  onDownloadImage,
+  onClearAll,
+}: ToolbarProps) {
+  return (
+    <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 animate-fade-in">
+      <div className="flex items-center gap-1 px-3 py-2 bg-toolbar border border-toolbar-border rounded-lg toolbar-shadow">
+        {/* Tools */}
+        <div className="flex items-center gap-1 border-l border-border pl-2 ml-2">
+          {tools.map((tool) => (
+            <ToolButton
+              key={tool.id}
+              active={activeTool === tool.id}
+              onClick={() => onToolChange(tool.id)}
+              title={tool.label}
+            >
+              {tool.icon}
+            </ToolButton>
+          ))}
+        </div>
+
+        {/* Tool Settings */}
+        {activeTool === 'text' && (
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" size="sm" className="text-xs h-8">
+                גודל: {fontSize}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-48" align="center">
+              <div className="space-y-2">
+                <p className="text-sm font-medium">גודל פונט</p>
+                <Slider
+                  value={[fontSize]}
+                  onValueChange={([v]) => onFontSizeChange(v)}
+                  min={8}
+                  max={48}
+                  step={1}
+                />
+                <p className="text-center text-sm text-muted-foreground">{fontSize}px</p>
+              </div>
+            </PopoverContent>
+          </Popover>
+        )}
+
+        {(activeTool === 'markX' || activeTool === 'markV') && (
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" size="sm" className="text-xs h-8">
+                גודל: {markSize}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-56" align="center">
+              <div className="space-y-2">
+                <p className="text-sm font-medium">גודל סמן</p>
+                <div className="grid grid-cols-5 gap-1">
+                  {markSizes.map((size) => (
+                    <button
+                      key={size}
+                      onClick={() => onMarkSizeChange(size)}
+                      className={cn(
+                        "w-8 h-8 rounded text-sm font-medium transition-colors",
+                        markSize === size
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-secondary hover:bg-accent"
+                      )}
+                    >
+                      {size}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </PopoverContent>
+          </Popover>
+        )}
+
+        {activeTool === 'draw' && (
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" size="sm" className="text-xs h-8">
+                עובי: {strokeWidth}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-48" align="center">
+              <div className="space-y-2">
+                <p className="text-sm font-medium">עובי קו</p>
+                <Slider
+                  value={[strokeWidth]}
+                  onValueChange={([v]) => onStrokeWidthChange(v)}
+                  min={1}
+                  max={10}
+                  step={1}
+                />
+                <p className="text-center text-sm text-muted-foreground">{strokeWidth}px</p>
+              </div>
+            </PopoverContent>
+          </Popover>
+        )}
+
+        {activeTool === 'signature' && (
+          <div className="flex items-center gap-1">
+            {hasSignature ? (
+              <>
+                <Button variant="ghost" size="sm" className="text-xs h-8" onClick={onUseSignature}>
+                  השתמש בחתימה
+                </Button>
+                <Button variant="ghost" size="sm" className="text-xs h-8" onClick={onCreateSignature}>
+                  חתימה חדשה
+                </Button>
+                <Button variant="ghost" size="sm" className="text-xs h-8 text-destructive" onClick={onDeleteSignature}>
+                  מחק
+                </Button>
+              </>
+            ) : (
+              <Button variant="ghost" size="sm" className="text-xs h-8" onClick={onCreateSignature}>
+                צור חתימה
+              </Button>
+            )}
+          </div>
+        )}
+
+        {/* Actions */}
+        <div className="flex items-center gap-1 border-r border-border pr-2 mr-2">
+          <Popover>
+            <PopoverTrigger asChild>
+              <ToolButton title="הורדה">
+                <Download className="w-4 h-4" />
+              </ToolButton>
+            </PopoverTrigger>
+            <PopoverContent className="w-40" align="center">
+              <div className="flex flex-col gap-1">
+                <Button variant="ghost" size="sm" onClick={onDownloadPDF} className="justify-start">
+                  הורד כ-PDF
+                </Button>
+                <Button variant="ghost" size="sm" onClick={onDownloadImage} className="justify-start">
+                  הורד כתמונה
+                </Button>
+              </div>
+            </PopoverContent>
+          </Popover>
+          <ToolButton title="נקה הכל" onClick={onClearAll}>
+            <Trash2 className="w-4 h-4" />
+          </ToolButton>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface ToolButtonProps {
+  children: React.ReactNode;
+  active?: boolean;
+  onClick?: () => void;
+  title?: string;
+}
+
+function ToolButton({ children, active, onClick, title }: ToolButtonProps) {
+  return (
+    <button
+      onClick={onClick}
+      title={title}
+      className={cn(
+        "p-2 rounded-md transition-colors",
+        active
+          ? "bg-tool-active text-tool-active-foreground"
+          : "hover:bg-accent text-foreground"
+      )}
+    >
+      {children}
+    </button>
+  );
+}
