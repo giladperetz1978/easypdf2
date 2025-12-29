@@ -1,0 +1,49 @@
+export type Tool = 'select' | 'text' | 'markX' | 'markV' | 'draw' | 'signature';
+
+export interface TextAnnotation {
+  id: string;
+  type: 'text';
+  x: number;
+  y: number;
+  content: string;
+  fontSize: number;
+  color: string;
+  pageIndex: number;
+}
+
+export interface MarkAnnotation {
+  id: string;
+  type: 'markX' | 'markV';
+  x: number;
+  y: number;
+  size: number;
+  pageIndex: number;
+}
+
+export interface DrawAnnotation {
+  id: string;
+  type: 'draw';
+  paths: { x: number; y: number }[];
+  strokeWidth: number;
+  color: string;
+  pageIndex: number;
+}
+
+export interface SignatureAnnotation {
+  id: string;
+  type: 'signature';
+  x: number;
+  y: number;
+  dataUrl: string;
+  width: number;
+  height: number;
+  pageIndex: number;
+}
+
+export type Annotation = TextAnnotation | MarkAnnotation | DrawAnnotation | SignatureAnnotation;
+
+export interface PDFPageData {
+  pageIndex: number;
+  width: number;
+  height: number;
+}
