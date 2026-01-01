@@ -82,8 +82,8 @@ export function PDFViewer({
         const dist = Math.sqrt(dx * dx + dy * dy);
         const delta = dist - lastPinchDistRef.current;
         
-        if (Math.abs(delta) > 3) {
-          onScaleChange(Math.min(3, Math.max(0.5, scale + delta * 0.008)));
+        if (Math.abs(delta) > 10) {
+          onScaleChange(Math.min(3, Math.max(0.5, scale + delta * 0.002)));
           lastPinchDistRef.current = dist;
         }
       }
