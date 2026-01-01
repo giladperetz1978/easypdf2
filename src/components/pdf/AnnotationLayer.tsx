@@ -83,14 +83,20 @@ export function AnnotationLayer({
     setDrawPath([]);
   };
 
+  // Only capture mouse events for drawing tool
+  const shouldCaptureEvents = activeTool === 'draw';
+
   return (
     <div
       ref={layerRef}
-      className="absolute inset-0 pointer-events-auto"
-      onMouseDown={handleMouseDown}
-      onMouseMove={handleMouseMove}
-      onMouseUp={handleMouseUp}
-      onMouseLeave={handleMouseUp}
+      className={cn(
+        "absolute inset-0",
+        shouldCaptureEvents ? "pointer-events-auto" : "pointer-events-none"
+      )}
+      onMouseDown={shouldCaptureEvents ? handleMouseDown : undefined}
+      onMouseMove={shouldCaptureEvents ? handleMouseMove : undefined}
+      onMouseUp={shouldCaptureEvents ? handleMouseUp : undefined}
+      onMouseLeave={shouldCaptureEvents ? handleMouseUp : undefined}
     >
       {/* Current drawing path */}
       {isDrawing && drawPath.length > 0 && (
@@ -250,7 +256,7 @@ function TextAnnotationItem({
   return (
     <div
       className={cn(
-        "absolute group",
+        "absolute group pointer-events-auto",
         isSelected && "ring-2 ring-primary rounded"
       )}
       style={{ left: annotation.x, top: annotation.y }}
@@ -298,7 +304,7 @@ function MarkAnnotationItem({
   return (
     <div
       className={cn(
-        "absolute flex items-center justify-center cursor-move group",
+        "absolute flex items-center justify-center cursor-move group pointer-events-auto",
         isSelected && "ring-2 ring-primary rounded"
       )}
       style={{
@@ -377,7 +383,7 @@ function SignatureAnnotationItem({
   return (
     <div
       className={cn(
-        "absolute cursor-move group",
+        "absolute cursor-move group pointer-events-auto",
         isSelected && "ring-2 ring-primary rounded"
       )}
       style={{
