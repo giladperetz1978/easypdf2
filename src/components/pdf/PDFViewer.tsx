@@ -32,6 +32,7 @@ interface PDFViewerProps {
     drawColor: string;
   };
   onPlaceSignature: (x: number, y: number) => void;
+  onScaleChange: (scale: number) => void;
 }
 
 export function PDFViewer({
@@ -50,11 +51,60 @@ export function PDFViewer({
   activeTool,
   toolSettings,
   onPlaceSignature,
+  onScaleChange,
 }: PDFViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [pageSize, setPageSize] = useState({ width: 0, height: 0 });
+  const lastPinchDistRef = useRef<number | null>(null);
+
+  // Pinch-to-zoom handler on PDF container
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        lastPinchDistRef.current = Math.sqrt(dx * dx + dy * dy);
+      }
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 2 && lastPinchDistRef.current !== null) {
+        e.preventDefault();
+        e.stopPropagation();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const delta = dist - lastPinchDistRef.current;
+        
+        if (Math.abs(delta) > 3) {
+          onScaleChange(Math.min(3, Math.max(0.5, scale + delta * 0.008)));
+          lastPinchDistRef.current = dist;
+        }
+      }
+    };
+
+    const handleTouchEnd = () => {
+      lastPinchDistRef.current = null;
+    };
+
+    container.addEventListener('touchstart', handleTouchStart, { passive: false });
+    container.addEventListener('touchmove', handleTouchMove, { passive: false });
+    container.addEventListener('touchend', handleTouchEnd);
+    container.addEventListener('touchcancel', handleTouchEnd);
+
+    return () => {
+      container.removeEventListener('touchstart', handleTouchStart);
+      container.removeEventListener('touchmove', handleTouchMove);
+      container.removeEventListener('touchend', handleTouchEnd);
+      container.removeEventListener('touchcancel', handleTouchEnd);
+    };
+  }, [scale, onScaleChange]);
 
   // Load PDF with cMap support for Hebrew and other languages
   useEffect(() => {
@@ -158,7 +208,9 @@ export function PDFViewer({
     const coords = getEventCoords(e);
     if (!coords) return;
 
-    const { x, y } = coords;
+    // Normalize coordinates to scale=1 for storage
+    const x = coords.x / scale;
+    const y = coords.y / scale;
 
     if (activeTool === 'text') {
       onAnnotationAdd({
@@ -245,6 +297,7 @@ export function PDFViewer({
           pageSize={pageSize}
           currentPage={currentPage}
           onAnnotationAdd={onAnnotationAdd}
+          scale={scale}
         />
       </div>
     </div>

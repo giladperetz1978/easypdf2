@@ -20,6 +20,7 @@ interface AnnotationLayerProps {
   pageSize: { width: number; height: number };
   currentPage: number;
   onAnnotationAdd: (annotation: Annotation) => void;
+  scale: number;
 }
 
 export function AnnotationLayer({
@@ -33,6 +34,7 @@ export function AnnotationLayer({
   pageSize,
   currentPage,
   onAnnotationAdd,
+  scale,
 }: AnnotationLayerProps) {
   const [isDrawing, setIsDrawing] = useState(false);
   const [drawPath, setDrawPath] = useState<{ x: number; y: number }[]>([]);
@@ -46,14 +48,16 @@ export function AnnotationLayer({
       const touch = e.touches[0] || (e as TouchEvent).changedTouches[0];
       if (!touch) return null;
       return {
-        x: touch.clientX - rect.left,
-        y: touch.clientY - rect.top,
+        // Normalize to scale=1 for storage
+        x: (touch.clientX - rect.left) / scale,
+        y: (touch.clientY - rect.top) / scale,
       };
     }
     
     return {
-      x: (e as MouseEvent).clientX - rect.left,
-      y: (e as MouseEvent).clientY - rect.top,
+      // Normalize to scale=1 for storage
+      x: ((e as MouseEvent).clientX - rect.left) / scale,
+      y: ((e as MouseEvent).clientY - rect.top) / scale,
     };
   };
 
@@ -141,6 +145,7 @@ export function AnnotationLayer({
           onUpdate={onUpdate}
           onRemove={onRemove}
           activeTool={activeTool}
+          scale={scale}
         />
       ))}
     </div>
@@ -154,6 +159,7 @@ interface AnnotationItemProps {
   onUpdate: (id: string, updates: Record<string, unknown>) => void;
   onRemove: (id: string) => void;
   activeTool: string;
+  scale: number;
 }
 
 function AnnotationItem({
@@ -163,6 +169,7 @@ function AnnotationItem({
   onUpdate,
   onRemove,
   activeTool,
+  scale,
 }: AnnotationItemProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
@@ -235,6 +242,7 @@ function AnnotationItem({
         onPointerDown={handlePointerDown}
         onUpdate={onUpdate}
         onRemove={onRemove}
+        scale={scale}
       />
     );
   }
@@ -246,6 +254,7 @@ function AnnotationItem({
         isSelected={isSelected}
         onPointerDown={handlePointerDown}
         onRemove={onRemove}
+        scale={scale}
       />
     );
   }
@@ -257,6 +266,7 @@ function AnnotationItem({
         isSelected={isSelected}
         onClick={() => onSelect(annotation.id)}
         onRemove={onRemove}
+        scale={scale}
       />
     );
   }
@@ -268,6 +278,7 @@ function AnnotationItem({
         isSelected={isSelected}
         onPointerDown={handlePointerDown}
         onRemove={onRemove}
+        scale={scale}
       />
     );
   }
@@ -281,12 +292,14 @@ function TextAnnotationItem({
   onPointerDown,
   onUpdate,
   onRemove,
+  scale,
 }: {
   annotation: TextAnnotation;
   isSelected: boolean;
   onPointerDown: (e: React.MouseEvent | React.TouchEvent) => void;
   onUpdate: (id: string, updates: Record<string, unknown>) => void;
   onRemove: (id: string) => void;
+  scale: number;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -302,7 +315,7 @@ function TextAnnotationItem({
         "absolute group pointer-events-auto touch-none",
         isSelected && "ring-2 ring-primary rounded"
       )}
-      style={{ left: annotation.x, top: annotation.y }}
+      style={{ left: annotation.x * scale, top: annotation.y * scale }}
       onMouseDown={onPointerDown}
       onTouchStart={onPointerDown}
     >
@@ -313,7 +326,7 @@ function TextAnnotationItem({
         onChange={(e) => onUpdate(annotation.id, { content: e.target.value })}
         className="bg-transparent border-none outline-none min-w-[100px]"
         style={{
-          fontSize: annotation.fontSize,
+          fontSize: annotation.fontSize * scale,
           color: annotation.color,
           direction: 'rtl',
         }}
@@ -336,14 +349,16 @@ function MarkAnnotationItem({
   isSelected,
   onPointerDown,
   onRemove,
+  scale,
 }: {
   annotation: MarkAnnotation;
   isSelected: boolean;
   onPointerDown: (e: React.MouseEvent | React.TouchEvent) => void;
   onRemove: (id: string) => void;
+  scale: number;
 }) {
   const baseSize = 12;
-  const size = baseSize + annotation.size * 3;
+  const size = (baseSize + annotation.size * 3) * scale;
 
   return (
     <div
@@ -352,8 +367,8 @@ function MarkAnnotationItem({
         isSelected && "ring-2 ring-primary rounded"
       )}
       style={{
-        left: annotation.x - size / 2,
-        top: annotation.y - size / 2,
+        left: annotation.x * scale - size / 2,
+        top: annotation.y * scale - size / 2,
         width: size,
         height: size,
       }}
@@ -383,12 +398,16 @@ function DrawAnnotationItem({
   isSelected,
   onClick,
   onRemove,
+  scale,
 }: {
   annotation: DrawAnnotation;
   isSelected: boolean;
   onClick: () => void;
   onRemove: (id: string) => void;
+  scale: number;
 }) {
+  const scaledPath = annotation.paths.map(p => ({ x: p.x * scale, y: p.y * scale }));
+  
   return (
     <svg
       className={cn(
@@ -398,10 +417,10 @@ function DrawAnnotationItem({
       onClick={onClick}
     >
       <path
-        d={pathToSvg(annotation.paths)}
+        d={pathToSvg(scaledPath)}
         fill="none"
         stroke={annotation.color}
-        strokeWidth={annotation.strokeWidth}
+        strokeWidth={annotation.strokeWidth * scale}
         strokeLinecap="round"
         strokeLinejoin="round"
         className="pointer-events-stroke cursor-pointer"
@@ -419,11 +438,13 @@ function SignatureAnnotationItem({
   isSelected,
   onPointerDown,
   onRemove,
+  scale,
 }: {
   annotation: SignatureAnnotation;
   isSelected: boolean;
   onPointerDown: (e: React.MouseEvent | React.TouchEvent) => void;
   onRemove: (id: string) => void;
+  scale: number;
 }) {
   return (
     <div
@@ -432,10 +453,10 @@ function SignatureAnnotationItem({
         isSelected && "ring-2 ring-primary rounded"
       )}
       style={{
-        left: annotation.x,
-        top: annotation.y,
-        width: annotation.width,
-        height: annotation.height,
+        left: annotation.x * scale,
+        top: annotation.y * scale,
+        width: annotation.width * scale,
+        height: annotation.height * scale,
       }}
       onMouseDown={onPointerDown}
       onTouchStart={onPointerDown}
