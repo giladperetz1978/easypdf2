@@ -74,8 +74,8 @@ export function Toolbar({
   onZoomOut,
 }: ToolbarProps) {
   return (
-    <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 animate-fade-in">
-      <div className="flex items-center gap-1 px-3 py-2 bg-toolbar border border-toolbar-border rounded-lg toolbar-shadow">
+    <div className="fixed top-4 left-4 right-4 z-50 animate-fade-in overflow-x-auto">
+      <div className="flex items-center gap-1 px-3 py-2 bg-toolbar border border-toolbar-border rounded-lg toolbar-shadow w-max min-w-full justify-center mx-auto">
         {/* Tools */}
         <div className="flex items-center gap-1 border-l border-border pl-2 ml-2">
           {tools.map((tool) => (

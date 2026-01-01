@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { FileUpload } from './FileUpload';
 import { PDFViewer } from './PDFViewer';
 import { Toolbar } from './Toolbar';
@@ -17,10 +17,60 @@ export function PDFEditor() {
   const [scale, setScale] = useState(2);
   const [signatureModalOpen, setSignatureModalOpen] = useState(false);
   const [pendingSignaturePos, setPendingSignaturePos] = useState<{x: number, y: number} | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const lastPinchDistRef = useRef<number | null>(null);
 
   const { annotations, selectedId, setSelectedId, addAnnotation, updateAnnotation, removeAnnotation, clearAll } = useAnnotations();
   const { activeTool, setActiveTool, settings, updateSetting } = useToolSettings();
   const { savedSignature, saveSignature, deleteSignature, hasSignature } = useSavedSignature();
+
+  // Pinch-to-zoom handler
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const handleTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2) {
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        lastPinchDistRef.current = Math.sqrt(dx * dx + dy * dy);
+      }
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      if (e.touches.length === 2 && lastPinchDistRef.current !== null) {
+        e.preventDefault();
+        const dx = e.touches[0].clientX - e.touches[1].clientX;
+        const dy = e.touches[0].clientY - e.touches[1].clientY;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const delta = dist - lastPinchDistRef.current;
+        
+        if (Math.abs(delta) > 5) {
+          setScale(s => {
+            const newScale = s + delta * 0.005;
+            return Math.min(3, Math.max(0.5, newScale));
+          });
+          lastPinchDistRef.current = dist;
+        }
+      }
+    };
+
+    const handleTouchEnd = () => {
+      lastPinchDistRef.current = null;
+    };
+
+    container.addEventListener('touchstart', handleTouchStart, { passive: false });
+    container.addEventListener('touchmove', handleTouchMove, { passive: false });
+    container.addEventListener('touchend', handleTouchEnd);
+    container.addEventListener('touchcancel', handleTouchEnd);
+
+    return () => {
+      container.removeEventListener('touchstart', handleTouchStart);
+      container.removeEventListener('touchmove', handleTouchMove);
+      container.removeEventListener('touchend', handleTouchEnd);
+      container.removeEventListener('touchcancel', handleTouchEnd);
+    };
+  }, []);
 
   const handlePlaceSignature = useCallback((x: number, y: number) => {
     if (hasSignature && savedSignature) {
@@ -74,7 +124,7 @@ export function PDFEditor() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div ref={containerRef} className="min-h-screen bg-background">
       <Toolbar
         activeTool={activeTool}
         onToolChange={setActiveTool}
