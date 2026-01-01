@@ -56,11 +56,16 @@ export function PDFViewer({
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [pageSize, setPageSize] = useState({ width: 0, height: 0 });
 
-  // Load PDF
+  // Load PDF with cMap support for Hebrew and other languages
   useEffect(() => {
     const loadPDF = async () => {
       const arrayBuffer = await file.arrayBuffer();
-      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      const pdf = await pdfjsLib.getDocument({
+        data: arrayBuffer,
+        cMapUrl: 'https://unpkg.com/pdfjs-dist@4.0.379/cmaps/',
+        cMapPacked: true,
+        standardFontDataUrl: 'https://unpkg.com/pdfjs-dist@4.0.379/standard_fonts/',
+      }).promise;
       setPdfDoc(pdf);
       onTotalPagesChange(pdf.numPages);
     };
