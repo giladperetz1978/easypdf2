@@ -38,32 +38,47 @@ export function AnnotationLayer({
   const [drawPath, setDrawPath] = useState<{ x: number; y: number }[]>([]);
   const layerRef = useRef<HTMLDivElement>(null);
 
-  const handleMouseDown = (e: React.MouseEvent) => {
-    if (activeTool !== 'draw') return;
-    
+  const getEventCoords = (e: React.MouseEvent | React.TouchEvent | MouseEvent | TouchEvent) => {
     const rect = layerRef.current?.getBoundingClientRect();
-    if (!rect) return;
+    if (!rect) return null;
 
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    if ('touches' in e) {
+      const touch = e.touches[0] || (e as TouchEvent).changedTouches[0];
+      if (!touch) return null;
+      return {
+        x: touch.clientX - rect.left,
+        y: touch.clientY - rect.top,
+      };
+    }
+    
+    return {
+      x: (e as MouseEvent).clientX - rect.left,
+      y: (e as MouseEvent).clientY - rect.top,
+    };
+  };
+
+  const handleStart = (e: React.MouseEvent | React.TouchEvent) => {
+    if (activeTool !== 'draw') return;
+    e.preventDefault();
+    
+    const coords = getEventCoords(e);
+    if (!coords) return;
 
     setIsDrawing(true);
-    setDrawPath([{ x, y }]);
+    setDrawPath([coords]);
   };
 
-  const handleMouseMove = (e: React.MouseEvent) => {
+  const handleMove = (e: React.MouseEvent | React.TouchEvent) => {
     if (!isDrawing || activeTool !== 'draw') return;
+    e.preventDefault();
 
-    const rect = layerRef.current?.getBoundingClientRect();
-    if (!rect) return;
+    const coords = getEventCoords(e);
+    if (!coords) return;
 
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-
-    setDrawPath(prev => [...prev, { x, y }]);
+    setDrawPath(prev => [...prev, coords]);
   };
 
-  const handleMouseUp = () => {
+  const handleEnd = () => {
     if (!isDrawing || drawPath.length < 2) {
       setIsDrawing(false);
       setDrawPath([]);
@@ -90,13 +105,17 @@ export function AnnotationLayer({
     <div
       ref={layerRef}
       className={cn(
-        "absolute inset-0",
+        "absolute inset-0 touch-none",
         shouldCaptureEvents ? "pointer-events-auto" : "pointer-events-none"
       )}
-      onMouseDown={shouldCaptureEvents ? handleMouseDown : undefined}
-      onMouseMove={shouldCaptureEvents ? handleMouseMove : undefined}
-      onMouseUp={shouldCaptureEvents ? handleMouseUp : undefined}
-      onMouseLeave={shouldCaptureEvents ? handleMouseUp : undefined}
+      onMouseDown={shouldCaptureEvents ? handleStart : undefined}
+      onMouseMove={shouldCaptureEvents ? handleMove : undefined}
+      onMouseUp={shouldCaptureEvents ? handleEnd : undefined}
+      onMouseLeave={shouldCaptureEvents ? handleEnd : undefined}
+      onTouchStart={shouldCaptureEvents ? handleStart : undefined}
+      onTouchMove={shouldCaptureEvents ? handleMove : undefined}
+      onTouchEnd={shouldCaptureEvents ? handleEnd : undefined}
+      onTouchCancel={shouldCaptureEvents ? handleEnd : undefined}
     >
       {/* Current drawing path */}
       {isDrawing && drawPath.length > 0 && (
@@ -148,20 +167,37 @@ function AnnotationItem({
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
 
-  const handleMouseDown = (e: React.MouseEvent) => {
+  const getEventClientCoords = (e: MouseEvent | TouchEvent) => {
+    if ('touches' in e) {
+      const touch = e.touches[0] || e.changedTouches[0];
+      return { clientX: touch.clientX, clientY: touch.clientY };
+    }
+    return { clientX: e.clientX, clientY: e.clientY };
+  };
+
+  const handlePointerDown = (e: React.MouseEvent | React.TouchEvent) => {
     if (activeTool !== 'select') return;
     e.stopPropagation();
+    e.preventDefault();
     onSelect(annotation.id);
     setIsDragging(true);
-    setDragStart({ x: e.clientX, y: e.clientY });
+    
+    if ('touches' in e) {
+      const touch = e.touches[0];
+      setDragStart({ x: touch.clientX, y: touch.clientY });
+    } else {
+      setDragStart({ x: e.clientX, y: e.clientY });
+    }
   };
 
   useEffect(() => {
     if (!isDragging) return;
 
-    const handleMouseMove = (e: MouseEvent) => {
-      const dx = e.clientX - dragStart.x;
-      const dy = e.clientY - dragStart.y;
+    const handleMove = (e: MouseEvent | TouchEvent) => {
+      e.preventDefault();
+      const { clientX, clientY } = getEventClientCoords(e);
+      const dx = clientX - dragStart.x;
+      const dy = clientY - dragStart.y;
       
       if ('x' in annotation && 'y' in annotation) {
         onUpdate(annotation.id, {
@@ -169,18 +205,25 @@ function AnnotationItem({
           y: annotation.y + dy,
         });
       }
-      setDragStart({ x: e.clientX, y: e.clientY });
+      setDragStart({ x: clientX, y: clientY });
     };
 
-    const handleMouseUp = () => {
+    const handleUp = () => {
       setIsDragging(false);
     };
 
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleMouseUp);
+    window.addEventListener('mousemove', handleMove);
+    window.addEventListener('mouseup', handleUp);
+    window.addEventListener('touchmove', handleMove, { passive: false });
+    window.addEventListener('touchend', handleUp);
+    window.addEventListener('touchcancel', handleUp);
+    
     return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleMouseUp);
+      window.removeEventListener('mousemove', handleMove);
+      window.removeEventListener('mouseup', handleUp);
+      window.removeEventListener('touchmove', handleMove);
+      window.removeEventListener('touchend', handleUp);
+      window.removeEventListener('touchcancel', handleUp);
     };
   }, [isDragging, dragStart, annotation, onUpdate]);
 
@@ -189,7 +232,7 @@ function AnnotationItem({
       <TextAnnotationItem
         annotation={annotation}
         isSelected={isSelected}
-        onMouseDown={handleMouseDown}
+        onPointerDown={handlePointerDown}
         onUpdate={onUpdate}
         onRemove={onRemove}
       />
@@ -201,7 +244,7 @@ function AnnotationItem({
       <MarkAnnotationItem
         annotation={annotation}
         isSelected={isSelected}
-        onMouseDown={handleMouseDown}
+        onPointerDown={handlePointerDown}
         onRemove={onRemove}
       />
     );
@@ -223,7 +266,7 @@ function AnnotationItem({
       <SignatureAnnotationItem
         annotation={annotation}
         isSelected={isSelected}
-        onMouseDown={handleMouseDown}
+        onPointerDown={handlePointerDown}
         onRemove={onRemove}
       />
     );
@@ -235,13 +278,13 @@ function AnnotationItem({
 function TextAnnotationItem({
   annotation,
   isSelected,
-  onMouseDown,
+  onPointerDown,
   onUpdate,
   onRemove,
 }: {
   annotation: TextAnnotation;
   isSelected: boolean;
-  onMouseDown: (e: React.MouseEvent) => void;
+  onPointerDown: (e: React.MouseEvent | React.TouchEvent) => void;
   onUpdate: (id: string, updates: Record<string, unknown>) => void;
   onRemove: (id: string) => void;
 }) {
@@ -256,11 +299,12 @@ function TextAnnotationItem({
   return (
     <div
       className={cn(
-        "absolute group pointer-events-auto",
+        "absolute group pointer-events-auto touch-none",
         isSelected && "ring-2 ring-primary rounded"
       )}
       style={{ left: annotation.x, top: annotation.y }}
-      onMouseDown={onMouseDown}
+      onMouseDown={onPointerDown}
+      onTouchStart={onPointerDown}
     >
       <input
         ref={inputRef}
@@ -290,12 +334,12 @@ function TextAnnotationItem({
 function MarkAnnotationItem({
   annotation,
   isSelected,
-  onMouseDown,
+  onPointerDown,
   onRemove,
 }: {
   annotation: MarkAnnotation;
   isSelected: boolean;
-  onMouseDown: (e: React.MouseEvent) => void;
+  onPointerDown: (e: React.MouseEvent | React.TouchEvent) => void;
   onRemove: (id: string) => void;
 }) {
   const baseSize = 12;
@@ -304,7 +348,7 @@ function MarkAnnotationItem({
   return (
     <div
       className={cn(
-        "absolute flex items-center justify-center cursor-move group pointer-events-auto",
+        "absolute flex items-center justify-center cursor-move group pointer-events-auto touch-none",
         isSelected && "ring-2 ring-primary rounded"
       )}
       style={{
@@ -313,7 +357,8 @@ function MarkAnnotationItem({
         width: size,
         height: size,
       }}
-      onMouseDown={onMouseDown}
+      onMouseDown={onPointerDown}
+      onTouchStart={onPointerDown}
     >
       <span
         className="font-bold text-foreground select-none"
@@ -372,18 +417,18 @@ function DrawAnnotationItem({
 function SignatureAnnotationItem({
   annotation,
   isSelected,
-  onMouseDown,
+  onPointerDown,
   onRemove,
 }: {
   annotation: SignatureAnnotation;
   isSelected: boolean;
-  onMouseDown: (e: React.MouseEvent) => void;
+  onPointerDown: (e: React.MouseEvent | React.TouchEvent) => void;
   onRemove: (id: string) => void;
 }) {
   return (
     <div
       className={cn(
-        "absolute cursor-move group pointer-events-auto",
+        "absolute cursor-move group pointer-events-auto touch-none",
         isSelected && "ring-2 ring-primary rounded"
       )}
       style={{
@@ -392,7 +437,8 @@ function SignatureAnnotationItem({
         width: annotation.width,
         height: annotation.height,
       }}
-      onMouseDown={onMouseDown}
+      onMouseDown={onPointerDown}
+      onTouchStart={onPointerDown}
     >
       <img
         src={annotation.dataUrl}
