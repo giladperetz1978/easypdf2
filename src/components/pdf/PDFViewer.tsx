@@ -125,17 +125,40 @@ export function PDFViewer({
     renderPage();
   }, [pdfDoc, currentPage, scale]);
 
-  const handleCanvasClick = (e: React.MouseEvent) => {
+  const getEventCoords = (e: React.MouseEvent | React.TouchEvent) => {
+    const rect = canvasRef.current?.getBoundingClientRect();
+    if (!rect) return null;
+
+    if ('touches' in e) {
+      const touch = e.touches[0] || e.changedTouches[0];
+      if (!touch) return null;
+      return {
+        x: touch.clientX - rect.left,
+        y: touch.clientY - rect.top,
+      };
+    }
+    
+    return {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+    };
+  };
+
+  const handleCanvasInteraction = (e: React.MouseEvent | React.TouchEvent) => {
+    // Prevent default to avoid scrolling on touch
+    if ('touches' in e) {
+      e.preventDefault();
+    }
+
     if (activeTool === 'select') {
       onSelect(null);
       return;
     }
 
-    const rect = canvasRef.current?.getBoundingClientRect();
-    if (!rect) return;
+    const coords = getEventCoords(e);
+    if (!coords) return;
 
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const { x, y } = coords;
 
     if (activeTool === 'text') {
       onAnnotationAdd({
@@ -204,9 +227,10 @@ export function PDFViewer({
       >
         <canvas
           ref={canvasRef}
-          onClick={handleCanvasClick}
+          onClick={handleCanvasInteraction}
+          onTouchEnd={handleCanvasInteraction}
           className={cn(
-            "cursor-crosshair",
+            "cursor-crosshair touch-none",
             activeTool === 'select' && "cursor-default"
           )}
         />
