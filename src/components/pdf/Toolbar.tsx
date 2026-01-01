@@ -238,19 +238,23 @@ interface ToolButtonProps {
   title?: string;
 }
 
-function ToolButton({ children, active, onClick, title }: ToolButtonProps) {
-  return (
-    <button
-      onClick={onClick}
-      title={title}
-      className={cn(
-        "p-2 rounded-md transition-colors",
-        active
-          ? "bg-tool-active text-tool-active-foreground"
-          : "hover:bg-accent text-foreground"
-      )}
-    >
-      {children}
-    </button>
-  );
-}
+const ToolButton = React.forwardRef<HTMLButtonElement, ToolButtonProps>(
+  ({ children, active, onClick, title }, ref) => {
+    return (
+      <button
+        ref={ref}
+        onClick={onClick}
+        title={title}
+        className={cn(
+          "p-2 rounded-md transition-colors",
+          active
+            ? "bg-tool-active text-tool-active-foreground"
+            : "hover:bg-accent text-foreground"
+        )}
+      >
+        {children}
+      </button>
+    );
+  }
+);
+ToolButton.displayName = 'ToolButton';

@@ -68,7 +68,9 @@ export function PDFViewer({
         cMapPacked: true,
         // Use CDN for standard fonts
         standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/standard_fonts/',
-        disableFontFace: false,
+        // Use system fonts for better Hebrew support
+        useSystemFonts: true,
+        disableFontFace: true,
       }).promise;
       setPdfDoc(pdf);
       onTotalPagesChange(pdf.numPages);
