@@ -72,20 +72,35 @@ export function PDFViewer({
     loadPDF();
   }, [file, onTotalPagesChange]);
 
-  // Render page
+  // Render page with high DPI support for crisp text
   useEffect(() => {
     if (!pdfDoc || !canvasRef.current) return;
 
     const renderPage = async () => {
       const page = await pdfDoc.getPage(currentPage);
-      const viewport = page.getViewport({ scale });
       const canvas = canvasRef.current!;
       const context = canvas.getContext('2d')!;
-
+      
+      // Use device pixel ratio for sharper rendering
+      const pixelRatio = window.devicePixelRatio || 1;
+      const viewport = page.getViewport({ scale: scale * pixelRatio });
+      
+      // Set actual canvas size (high res)
       canvas.width = viewport.width;
       canvas.height = viewport.height;
-      setPageSize({ width: viewport.width, height: viewport.height });
+      
+      // Set display size (CSS pixels)
+      canvas.style.width = `${viewport.width / pixelRatio}px`;
+      canvas.style.height = `${viewport.height / pixelRatio}px`;
+      
+      setPageSize({ 
+        width: viewport.width / pixelRatio, 
+        height: viewport.height / pixelRatio 
+      });
 
+      // Clear canvas and render
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      
       await page.render({
         canvasContext: context,
         viewport,
