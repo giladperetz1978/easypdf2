@@ -77,7 +77,7 @@ export function PDFViewer({
     loadPDF();
   }, [file, onTotalPagesChange]);
 
-  // Render page with proper scaling
+  // Render page - using context.scale() for HiDPI (fixes text corruption)
   useEffect(() => {
     if (!pdfDoc || !canvasRef.current) return;
 
@@ -86,31 +86,30 @@ export function PDFViewer({
       const canvas = canvasRef.current!;
       const context = canvas.getContext('2d')!;
       
-      // Get device pixel ratio for HiDPI support
+      // Get viewport at user scale (NOT multiplied by dpr)
+      const viewport = page.getViewport({ scale });
+      
+      // Get device pixel ratio
       const dpr = window.devicePixelRatio || 1;
       
-      // Create viewport with combined scale (user scale * device pixel ratio)
-      const viewport = page.getViewport({ scale: scale * dpr });
+      // Set canvas internal size (multiplied by dpr for sharpness)
+      canvas.width = viewport.width * dpr;
+      canvas.height = viewport.height * dpr;
       
-      // Set canvas internal size to match the scaled viewport
-      canvas.width = viewport.width;
-      canvas.height = viewport.height;
-      
-      // Set CSS size to the user-visible size (without dpr)
-      const cssWidth = viewport.width / dpr;
-      const cssHeight = viewport.height / dpr;
-      canvas.style.width = `${cssWidth}px`;
-      canvas.style.height = `${cssHeight}px`;
+      // Set CSS size (what user sees)
+      canvas.style.width = `${viewport.width}px`;
+      canvas.style.height = `${viewport.height}px`;
       
       setPageSize({ 
-        width: cssWidth, 
-        height: cssHeight 
+        width: viewport.width, 
+        height: viewport.height 
       });
 
-      // Clear canvas before rendering
+      // Clear and scale the context for HiDPI
       context.clearRect(0, 0, canvas.width, canvas.height);
+      context.scale(dpr, dpr);
 
-      // Render with the scaled viewport - no transform needed
+      // Render with original viewport - context.scale handles HiDPI
       await page.render({
         canvasContext: context,
         viewport,
