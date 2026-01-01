@@ -77,7 +77,7 @@ export function PDFViewer({
     loadPDF();
   }, [file, onTotalPagesChange]);
 
-  // Render page with high DPI support for crisp text
+  // Render page with proper scaling
   useEffect(() => {
     if (!pdfDoc || !canvasRef.current) return;
 
@@ -86,33 +86,33 @@ export function PDFViewer({
       const canvas = canvasRef.current!;
       const context = canvas.getContext('2d')!;
       
-      // Get viewport at the desired scale (not multiplied by pixel ratio)
-      const viewport = page.getViewport({ scale });
+      // Get device pixel ratio for HiDPI support
+      const dpr = window.devicePixelRatio || 1;
       
-      // Support HiDPI screens
-      const outputScale = window.devicePixelRatio || 1;
+      // Create viewport with combined scale (user scale * device pixel ratio)
+      const viewport = page.getViewport({ scale: scale * dpr });
       
-      // Set canvas size in memory (scaled for high-DPI)
-      canvas.width = Math.floor(viewport.width * outputScale);
-      canvas.height = Math.floor(viewport.height * outputScale);
+      // Set canvas internal size to match the scaled viewport
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
       
-      // Set CSS size (what user sees)
-      canvas.style.width = `${Math.floor(viewport.width)}px`;
-      canvas.style.height = `${Math.floor(viewport.height)}px`;
+      // Set CSS size to the user-visible size (without dpr)
+      const cssWidth = viewport.width / dpr;
+      const cssHeight = viewport.height / dpr;
+      canvas.style.width = `${cssWidth}px`;
+      canvas.style.height = `${cssHeight}px`;
       
       setPageSize({ 
-        width: Math.floor(viewport.width), 
-        height: Math.floor(viewport.height) 
+        width: cssWidth, 
+        height: cssHeight 
       });
 
-      // Use transform for HiDPI instead of changing viewport scale
-      const transform = outputScale !== 1
-        ? [outputScale, 0, 0, outputScale, 0, 0] as [number, number, number, number, number, number]
-        : undefined;
+      // Clear canvas before rendering
+      context.clearRect(0, 0, canvas.width, canvas.height);
 
+      // Render with the scaled viewport - no transform needed
       await page.render({
         canvasContext: context,
-        transform,
         viewport,
       }).promise;
     };
