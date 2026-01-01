@@ -81,28 +81,33 @@ export function PDFViewer({
       const canvas = canvasRef.current!;
       const context = canvas.getContext('2d')!;
       
-      // Use device pixel ratio for sharper rendering
-      const pixelRatio = window.devicePixelRatio || 1;
-      const viewport = page.getViewport({ scale: scale * pixelRatio });
+      // Get viewport at the desired scale (not multiplied by pixel ratio)
+      const viewport = page.getViewport({ scale });
       
-      // Set actual canvas size (high res)
-      canvas.width = viewport.width;
-      canvas.height = viewport.height;
+      // Support HiDPI screens
+      const outputScale = window.devicePixelRatio || 1;
       
-      // Set display size (CSS pixels)
-      canvas.style.width = `${viewport.width / pixelRatio}px`;
-      canvas.style.height = `${viewport.height / pixelRatio}px`;
+      // Set canvas size in memory (scaled for high-DPI)
+      canvas.width = Math.floor(viewport.width * outputScale);
+      canvas.height = Math.floor(viewport.height * outputScale);
+      
+      // Set CSS size (what user sees)
+      canvas.style.width = `${Math.floor(viewport.width)}px`;
+      canvas.style.height = `${Math.floor(viewport.height)}px`;
       
       setPageSize({ 
-        width: viewport.width / pixelRatio, 
-        height: viewport.height / pixelRatio 
+        width: Math.floor(viewport.width), 
+        height: Math.floor(viewport.height) 
       });
 
-      // Clear canvas and render
-      context.clearRect(0, 0, canvas.width, canvas.height);
-      
+      // Use transform for HiDPI instead of changing viewport scale
+      const transform = outputScale !== 1
+        ? [outputScale, 0, 0, outputScale, 0, 0] as [number, number, number, number, number, number]
+        : undefined;
+
       await page.render({
         canvasContext: context,
+        transform,
         viewport,
       }).promise;
     };
