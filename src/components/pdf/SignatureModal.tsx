@@ -24,38 +24,71 @@ export function SignatureModal({ isOpen, onClose, onSave }: SignatureModalProps)
     if (isOpen && canvasRef.current) {
       const canvas = canvasRef.current;
       const ctx = canvas.getContext('2d')!;
+      
+      // Handle HiDPI
+      const dpr = window.devicePixelRatio || 1;
+      const displayWidth = 350;
+      const displayHeight = 150;
+      
+      canvas.width = displayWidth * dpr;
+      canvas.height = displayHeight * dpr;
+      canvas.style.width = `${displayWidth}px`;
+      canvas.style.height = `${displayHeight}px`;
+      
+      ctx.scale(dpr, dpr);
       ctx.fillStyle = 'white';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillRect(0, 0, displayWidth, displayHeight);
       setHasDrawn(false);
     }
   }, [isOpen]);
 
-  const startDrawing = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    setIsDrawing(true);
-    setHasDrawn(true);
-    draw(e);
+  const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current!;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+    };
   };
 
-  const stopDrawing = () => {
-    setIsDrawing(false);
+  const startDrawing = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
     const canvas = canvasRef.current;
-    if (canvas) {
-      const ctx = canvas.getContext('2d')!;
-      ctx.beginPath();
+    if (!canvas) return;
+    
+    const ctx = canvas.getContext('2d')!;
+    const { x, y } = getCanvasCoords(e);
+    
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    
+    setIsDrawing(true);
+    setHasDrawn(true);
+  };
+
+  const stopDrawing = (e?: React.MouseEvent<HTMLCanvasElement>) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
     }
+    setIsDrawing(false);
   };
 
   const draw = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    
     if (!isDrawing || !canvasRef.current) return;
 
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d')!;
-    const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
+    const { x, y } = getCanvasCoords(e);
 
     ctx.lineWidth = 2;
     ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     ctx.strokeStyle = '#000';
 
     ctx.lineTo(x, y);
@@ -68,8 +101,16 @@ export function SignatureModal({ isOpen, onClose, onSave }: SignatureModalProps)
     if (!canvasRef.current) return;
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d')!;
+    
+    // Reset transform and clear
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = 'white';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    
+    // Restore scale for HiDPI
+    const dpr = window.devicePixelRatio || 1;
+    ctx.scale(dpr, dpr);
+    
     setHasDrawn(false);
   };
 
