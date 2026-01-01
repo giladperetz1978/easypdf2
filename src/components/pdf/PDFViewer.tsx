@@ -4,7 +4,11 @@ import { cn } from '@/lib/utils';
 import type { Annotation } from '@/types/pdf';
 import { AnnotationLayer } from './AnnotationLayer';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = `//cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
+// Use the worker from node_modules via URL import
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL(
+  'pdfjs-dist/build/pdf.worker.min.mjs',
+  import.meta.url
+).toString();
 
 interface PDFViewerProps {
   file: File;
