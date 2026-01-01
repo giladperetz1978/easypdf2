@@ -42,16 +42,26 @@ export function SignatureModal({ isOpen, onClose, onSave }: SignatureModalProps)
     }
   }, [isOpen]);
 
-  const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const getCanvasCoords = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current!;
     const rect = canvas.getBoundingClientRect();
+    
+    // Handle both mouse and touch events
+    if ('touches' in e) {
+      const touch = e.touches[0] || e.changedTouches[0];
+      return {
+        x: touch.clientX - rect.left,
+        y: touch.clientY - rect.top,
+      };
+    }
+    
     return {
       x: e.clientX - rect.left,
       y: e.clientY - rect.top,
     };
   };
 
-  const startDrawing = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const startDrawing = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     e.preventDefault();
     e.stopPropagation();
     
@@ -68,7 +78,7 @@ export function SignatureModal({ isOpen, onClose, onSave }: SignatureModalProps)
     setHasDrawn(true);
   };
 
-  const stopDrawing = (e?: React.MouseEvent<HTMLCanvasElement>) => {
+  const stopDrawing = (e?: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     if (e) {
       e.preventDefault();
       e.stopPropagation();
@@ -76,7 +86,7 @@ export function SignatureModal({ isOpen, onClose, onSave }: SignatureModalProps)
     setIsDrawing(false);
   };
 
-  const draw = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const draw = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     e.preventDefault();
     e.stopPropagation();
     
@@ -134,11 +144,15 @@ export function SignatureModal({ isOpen, onClose, onSave }: SignatureModalProps)
               ref={canvasRef}
               width={350}
               height={150}
-              className="cursor-crosshair bg-white"
+              className="cursor-crosshair bg-white touch-none"
               onMouseDown={startDrawing}
               onMouseUp={stopDrawing}
               onMouseMove={draw}
               onMouseLeave={stopDrawing}
+              onTouchStart={startDrawing}
+              onTouchEnd={stopDrawing}
+              onTouchMove={draw}
+              onTouchCancel={stopDrawing}
             />
           </div>
           <p className="text-sm text-muted-foreground">
