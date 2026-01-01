@@ -68,7 +68,6 @@ export function PDFViewer({
         cMapPacked: true,
         // Use CDN for standard fonts
         standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/standard_fonts/',
-        // Don't disable font face - needed for embedded fonts
         disableFontFace: false,
       }).promise;
       setPdfDoc(pdf);
@@ -77,7 +76,7 @@ export function PDFViewer({
     loadPDF();
   }, [file, onTotalPagesChange]);
 
-  // Render page - using context.scale() for HiDPI (fixes text corruption)
+  // Render page - using transform array for HiDPI (official pdf.js approach)
   useEffect(() => {
     if (!pdfDoc || !canvasRef.current) return;
 
@@ -86,33 +85,38 @@ export function PDFViewer({
       const canvas = canvasRef.current!;
       const context = canvas.getContext('2d')!;
       
-      // Get viewport at user scale (NOT multiplied by dpr)
+      // Get viewport at user scale
       const viewport = page.getViewport({ scale });
       
-      // Get device pixel ratio
-      const dpr = window.devicePixelRatio || 1;
+      // Get device pixel ratio for HiDPI support
+      const outputScale = window.devicePixelRatio || 1;
       
-      // Set canvas internal size (multiplied by dpr for sharpness)
-      canvas.width = viewport.width * dpr;
-      canvas.height = viewport.height * dpr;
+      // Set canvas internal size (multiplied by outputScale for sharpness)
+      canvas.width = Math.floor(viewport.width * outputScale);
+      canvas.height = Math.floor(viewport.height * outputScale);
       
       // Set CSS size (what user sees)
-      canvas.style.width = `${viewport.width}px`;
-      canvas.style.height = `${viewport.height}px`;
+      canvas.style.width = Math.floor(viewport.width) + 'px';
+      canvas.style.height = Math.floor(viewport.height) + 'px';
       
       setPageSize({ 
         width: viewport.width, 
         height: viewport.height 
       });
 
-      // Clear and scale the context for HiDPI
-      context.clearRect(0, 0, canvas.width, canvas.height);
-      context.scale(dpr, dpr);
+      // Use transform matrix for HiDPI - this is the official pdf.js approach
+      const transform = outputScale !== 1
+        ? [outputScale, 0, 0, outputScale, 0, 0] as [number, number, number, number, number, number]
+        : undefined;
 
-      // Render with original viewport - context.scale handles HiDPI
+      // Clear canvas
+      context.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Render with transform for proper HiDPI support
       await page.render({
         canvasContext: context,
         viewport,
+        transform,
       }).promise;
     };
 
