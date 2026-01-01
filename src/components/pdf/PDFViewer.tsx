@@ -60,11 +60,16 @@ export function PDFViewer({
   useEffect(() => {
     const loadPDF = async () => {
       const arrayBuffer = await file.arrayBuffer();
+      
+      // Use dynamic URL for cmaps and standard fonts from pdfjs-dist
+      const cMapUrl = new URL('pdfjs-dist/cmaps/', import.meta.url).toString();
+      const standardFontDataUrl = new URL('pdfjs-dist/standard_fonts/', import.meta.url).toString();
+      
       const pdf = await pdfjsLib.getDocument({
         data: arrayBuffer,
-        cMapUrl: 'https://unpkg.com/pdfjs-dist@4.0.379/cmaps/',
+        cMapUrl,
         cMapPacked: true,
-        standardFontDataUrl: 'https://unpkg.com/pdfjs-dist@4.0.379/standard_fonts/',
+        standardFontDataUrl,
       }).promise;
       setPdfDoc(pdf);
       onTotalPagesChange(pdf.numPages);
