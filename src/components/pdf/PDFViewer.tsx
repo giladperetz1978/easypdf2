@@ -61,15 +61,15 @@ export function PDFViewer({
     const loadPDF = async () => {
       const arrayBuffer = await file.arrayBuffer();
       
-      // Use dynamic URL for cmaps and standard fonts from pdfjs-dist
-      const cMapUrl = new URL('pdfjs-dist/cmaps/', import.meta.url).toString();
-      const standardFontDataUrl = new URL('pdfjs-dist/standard_fonts/', import.meta.url).toString();
-      
       const pdf = await pdfjsLib.getDocument({
         data: arrayBuffer,
-        cMapUrl,
+        // Use CDN for cMaps - essential for Hebrew/Arabic text
+        cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/cmaps/',
         cMapPacked: true,
-        standardFontDataUrl,
+        // Use CDN for standard fonts
+        standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/standard_fonts/',
+        // Enable system fonts for better Hebrew support
+        useSystemFonts: true,
       }).promise;
       setPdfDoc(pdf);
       onTotalPagesChange(pdf.numPages);
