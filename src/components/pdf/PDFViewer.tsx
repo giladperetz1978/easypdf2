@@ -271,34 +271,41 @@ export function PDFViewer({
         </button>
       </div>
 
-      {/* PDF Canvas */}
-      <div
-        ref={containerRef}
-        className="relative bg-card rounded-lg shadow-lg overflow-hidden"
-        style={{ width: pageSize.width || 'auto', height: pageSize.height || 'auto' }}
+      {/* Scrollable PDF Container */}
+      <div 
+        className="max-w-full max-h-[70vh] overflow-auto touch-pan-x touch-pan-y"
+        style={{ WebkitOverflowScrolling: 'touch' }}
       >
-        <canvas
-          ref={canvasRef}
-          onClick={handleCanvasInteraction}
-          onTouchEnd={handleCanvasInteraction}
-          className={cn(
-            "cursor-crosshair touch-none",
-            activeTool === 'select' && "cursor-default"
-          )}
-        />
-        <AnnotationLayer
-          annotations={currentAnnotations}
-          selectedId={selectedId}
-          onSelect={onSelect}
-          onUpdate={onAnnotationUpdate}
-          onRemove={onAnnotationRemove}
-          activeTool={activeTool}
-          toolSettings={toolSettings}
-          pageSize={pageSize}
-          currentPage={currentPage}
-          onAnnotationAdd={onAnnotationAdd}
-          scale={scale}
-        />
+        {/* PDF Canvas */}
+        <div
+          ref={containerRef}
+          className="relative bg-card rounded-lg shadow-lg"
+          style={{ width: pageSize.width || 'auto', height: pageSize.height || 'auto' }}
+        >
+          <canvas
+            ref={canvasRef}
+            onClick={handleCanvasInteraction}
+            onTouchEnd={handleCanvasInteraction}
+            className={cn(
+              "cursor-crosshair",
+              activeTool === 'select' && "cursor-default",
+              activeTool === 'draw' && "touch-none"
+            )}
+          />
+          <AnnotationLayer
+            annotations={currentAnnotations}
+            selectedId={selectedId}
+            onSelect={onSelect}
+            onUpdate={onAnnotationUpdate}
+            onRemove={onAnnotationRemove}
+            activeTool={activeTool}
+            toolSettings={toolSettings}
+            pageSize={pageSize}
+            currentPage={currentPage}
+            onAnnotationAdd={onAnnotationAdd}
+            scale={scale}
+          />
+        </div>
       </div>
     </div>
   );
