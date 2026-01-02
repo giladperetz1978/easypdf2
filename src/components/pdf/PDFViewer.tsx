@@ -323,17 +323,6 @@ export function PDFViewer({
               activeTool === 'draw' && "touch-none"
             )}
           />
-          {/* Clickable overlay for adding annotations */}
-          {activeTool !== 'draw' && activeTool !== 'select' && (
-            <div 
-              className="absolute inset-0 z-10"
-              onClick={handleCanvasInteraction}
-              onTouchStart={(e) => {
-                e.preventDefault();
-                handleCanvasInteraction(e);
-              }}
-            />
-          )}
           <AnnotationLayer
             annotations={currentAnnotations}
             selectedId={selectedId}
@@ -347,6 +336,21 @@ export function PDFViewer({
             onAnnotationAdd={onAnnotationAdd}
             scale={scale}
           />
+          {/* Clickable overlay for adding annotations - MUST be on top */}
+          {activeTool !== 'draw' && activeTool !== 'select' && (
+            <div 
+              className="absolute inset-0 z-50 cursor-crosshair"
+              onClick={(e) => {
+                console.log('Overlay clicked');
+                handleCanvasInteraction(e);
+              }}
+              onTouchStart={(e) => {
+                console.log('Overlay touched');
+                e.preventDefault();
+                handleCanvasInteraction(e);
+              }}
+            />
+          )}
         </div>
       </div>
     </div>
