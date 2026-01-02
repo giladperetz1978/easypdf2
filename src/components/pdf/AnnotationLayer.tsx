@@ -121,14 +121,14 @@ export function AnnotationLayer({
       onTouchEnd={shouldCaptureEvents ? handleEnd : undefined}
       onTouchCancel={shouldCaptureEvents ? handleEnd : undefined}
     >
-      {/* Current drawing path */}
+      {/* Current drawing path - scaled for display */}
       {isDrawing && drawPath.length > 0 && (
         <svg className="absolute inset-0 w-full h-full pointer-events-none">
           <path
-            d={pathToSvg(drawPath)}
+            d={pathToSvg(drawPath.map(p => ({ x: p.x * scale, y: p.y * scale })))}
             fill="none"
             stroke={toolSettings.drawColor}
-            strokeWidth={toolSettings.strokeWidth}
+            strokeWidth={toolSettings.strokeWidth * scale}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
@@ -203,8 +203,8 @@ function AnnotationItem({
     const handleMove = (e: MouseEvent | TouchEvent) => {
       e.preventDefault();
       const { clientX, clientY } = getEventClientCoords(e);
-      const dx = clientX - dragStart.x;
-      const dy = clientY - dragStart.y;
+      const dx = (clientX - dragStart.x) / scale;
+      const dy = (clientY - dragStart.y) / scale;
       
       if ('x' in annotation && 'y' in annotation) {
         onUpdate(annotation.id, {
@@ -232,7 +232,7 @@ function AnnotationItem({
       window.removeEventListener('touchend', handleUp);
       window.removeEventListener('touchcancel', handleUp);
     };
-  }, [isDragging, dragStart, annotation, onUpdate]);
+  }, [isDragging, dragStart, annotation, onUpdate, scale]);
 
   if (annotation.type === 'text') {
     return (
