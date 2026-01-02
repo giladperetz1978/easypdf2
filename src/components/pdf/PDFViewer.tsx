@@ -210,9 +210,15 @@ export function PDFViewer({
       e.preventDefault();
     }
 
+    // If select tool is active and no annotation tool is selected, just deselect
     if (activeTool === 'select') {
       onSelect(null);
       return;
+    }
+
+    // For any other tool, deselect current annotation and continue to create new one
+    if (selectedId) {
+      onSelect(null);
     }
 
     const coords = getEventCoords(e);
