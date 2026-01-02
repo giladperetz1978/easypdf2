@@ -18,7 +18,7 @@ export function PDFEditor() {
   const [signatureModalOpen, setSignatureModalOpen] = useState(false);
   const [pendingSignaturePos, setPendingSignaturePos] = useState<{x: number, y: number} | null>(null);
 
-  const { annotations, selectedId, setSelectedId, addAnnotation, updateAnnotation, removeAnnotation, clearAll } = useAnnotations();
+  const { annotations, selectedId, setSelectedId, addAnnotation, updateAnnotation, removeAnnotation, clearAll, undo, redo, canUndo, canRedo } = useAnnotations();
   const { activeTool, setActiveTool, settings, updateSetting } = useToolSettings();
   const { savedSignature, saveSignature, deleteSignature, hasSignature } = useSavedSignature();
 
@@ -94,6 +94,10 @@ export function PDFEditor() {
         scale={scale}
         onZoomIn={() => setScale(s => Math.min(3, s + 0.25))}
         onZoomOut={() => setScale(s => Math.max(0.5, s - 0.25))}
+        onUndo={undo}
+        onRedo={redo}
+        canUndo={canUndo}
+        canRedo={canRedo}
       />
 
       <PDFViewer
