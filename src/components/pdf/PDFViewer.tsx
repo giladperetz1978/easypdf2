@@ -58,6 +58,7 @@ export function PDFViewer({
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [pageSize, setPageSize] = useState({ width: 0, height: 0 });
   const lastPinchDistRef = useRef<number | null>(null);
+  const renderTaskRef = useRef<any>(null);
 
   // Pinch-to-zoom handler on PDF container
   useEffect(() => {
@@ -133,6 +134,12 @@ export function PDFViewer({
     if (!pdfDoc || !canvasRef.current) return;
 
     const renderPage = async () => {
+      // Cancel any ongoing render
+      if (renderTaskRef.current) {
+        renderTaskRef.current.cancel();
+        renderTaskRef.current = null;
+      }
+
       const page = await pdfDoc.getPage(currentPage);
       const canvas = canvasRef.current!;
       const context = canvas.getContext('2d')!;
@@ -165,14 +172,30 @@ export function PDFViewer({
       context.clearRect(0, 0, canvas.width, canvas.height);
 
       // Render with transform for proper HiDPI support
-      await page.render({
+      const renderTask = page.render({
         canvasContext: context,
         viewport,
         transform,
-      }).promise;
+      });
+      
+      renderTaskRef.current = renderTask;
+      
+      try {
+        await renderTask.promise;
+      } catch (err: any) {
+        if (err?.name !== 'RenderingCancelledException') {
+          console.error('Render error:', err);
+        }
+      }
     };
 
     renderPage();
+
+    return () => {
+      if (renderTaskRef.current) {
+        renderTaskRef.current.cancel();
+      }
+    };
   }, [pdfDoc, currentPage, scale]);
 
   const getEventCoords = (e: React.MouseEvent | React.TouchEvent) => {
@@ -226,8 +249,8 @@ export function PDFViewer({
       onAnnotationAdd({
         id: crypto.randomUUID(),
         type: 'text',
-        x: x - 15,
-        y: y - 5,
+        x,
+        y,
         content: '',
         fontSize: toolSettings.fontSize,
         color: toolSettings.textColor,
