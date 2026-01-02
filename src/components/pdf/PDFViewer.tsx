@@ -228,24 +228,24 @@ export function PDFViewer({
   };
 
   const handleCanvasInteraction = (e: React.MouseEvent | React.TouchEvent) => {
-    // Prevent default to avoid scrolling on touch
-    if ('touches' in e) {
-      e.preventDefault();
-    }
-
+    console.log('Canvas interaction:', activeTool, e.type);
+    
     if (activeTool === 'select') {
       onSelect(null);
       return;
     }
 
     const coords = getEventCoords(e);
+    console.log('Coords:', coords);
     if (!coords) return;
 
     // Normalize coordinates to scale=1 for storage
     const x = coords.x / scale;
     const y = coords.y / scale;
+    console.log('Normalized:', x, y);
 
     if (activeTool === 'text') {
+      console.log('Adding text annotation');
       onAnnotationAdd({
         id: crypto.randomUUID(),
         type: 'text',
@@ -306,7 +306,7 @@ export function PDFViewer({
 
       {/* Scrollable PDF Container - LTR for correct coordinate calculation */}
       <div 
-        className="max-w-full max-h-[70vh] overflow-auto touch-pan-x touch-pan-y"
+        className="max-w-full max-h-[70vh] overflow-auto"
         style={{ WebkitOverflowScrolling: 'touch', direction: 'ltr' }}
       >
         {/* PDF Canvas */}
@@ -314,11 +314,18 @@ export function PDFViewer({
           ref={containerRef}
           className="relative bg-card rounded-lg shadow-lg"
           style={{ width: pageSize.width || 'auto', height: pageSize.height || 'auto', direction: 'ltr' }}
+          onClick={activeTool !== 'draw' ? handleCanvasInteraction : undefined}
+          onTouchStart={activeTool !== 'draw' ? (e) => {
+            // For touch, we handle on touchstart to ensure we capture before scroll
+            if (activeTool !== 'select') {
+              e.preventDefault();
+              e.stopPropagation();
+              handleCanvasInteraction(e);
+            }
+          } : undefined}
         >
           <canvas
             ref={canvasRef}
-            onClick={handleCanvasInteraction}
-            onTouchEnd={handleCanvasInteraction}
             className={cn(
               "cursor-crosshair",
               activeTool === 'select' && "cursor-default",
