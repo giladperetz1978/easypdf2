@@ -222,14 +222,11 @@ export function PDFViewer({
     const x = coords.x / scale;
     const y = coords.y / scale;
 
-    // RTL offset adjustment for all annotation types
-    const offsetX = -100;
-
     if (activeTool === 'text') {
       onAnnotationAdd({
         id: crypto.randomUUID(),
         type: 'text',
-        x: x + offsetX,
+        x: x - 100,
         y,
         content: '',
         fontSize: toolSettings.fontSize,
@@ -240,7 +237,7 @@ export function PDFViewer({
       onAnnotationAdd({
         id: crypto.randomUUID(),
         type: 'markX',
-        x: x + offsetX,
+        x,
         y,
         size: toolSettings.markSize,
         pageIndex: currentPage,
@@ -249,13 +246,13 @@ export function PDFViewer({
       onAnnotationAdd({
         id: crypto.randomUUID(),
         type: 'markV',
-        x: x + offsetX,
+        x,
         y,
         size: toolSettings.markSize,
         pageIndex: currentPage,
       });
     } else if (activeTool === 'signature') {
-      onPlaceSignature(x + offsetX, y);
+      onPlaceSignature(x - 60, y - 30);
     }
   };
 
