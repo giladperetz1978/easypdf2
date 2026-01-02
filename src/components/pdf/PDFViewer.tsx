@@ -223,10 +223,12 @@ export function PDFViewer({
     const y = coords.y / scale;
 
     if (activeTool === 'text') {
+      // Offset text slightly left to align with tap position (RTL adjustment)
+      const textOffsetX = -50;
       onAnnotationAdd({
         id: crypto.randomUUID(),
         type: 'text',
-        x,
+        x: x + textOffsetX,
         y,
         content: '',
         fontSize: toolSettings.fontSize,
