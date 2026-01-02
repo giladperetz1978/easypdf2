@@ -226,8 +226,8 @@ export function PDFViewer({
       onAnnotationAdd({
         id: crypto.randomUUID(),
         type: 'text',
-        x: x - 100,
-        y,
+        x: x - 110,
+        y: y - 5,
         content: '',
         fontSize: toolSettings.fontSize,
         color: toolSettings.textColor,
@@ -252,7 +252,7 @@ export function PDFViewer({
         pageIndex: currentPage,
       });
     } else if (activeTool === 'signature') {
-      onPlaceSignature(x - 60, y - 30);
+      onPlaceSignature(x - 70, y - 20);
     }
   };
 
