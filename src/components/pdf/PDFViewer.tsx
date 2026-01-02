@@ -314,24 +314,26 @@ export function PDFViewer({
           ref={containerRef}
           className="relative bg-card rounded-lg shadow-lg"
           style={{ width: pageSize.width || 'auto', height: pageSize.height || 'auto', direction: 'ltr' }}
-          onClick={activeTool !== 'draw' ? handleCanvasInteraction : undefined}
-          onTouchStart={activeTool !== 'draw' ? (e) => {
-            // For touch, we handle on touchstart to ensure we capture before scroll
-            if (activeTool !== 'select') {
-              e.preventDefault();
-              e.stopPropagation();
-              handleCanvasInteraction(e);
-            }
-          } : undefined}
         >
           <canvas
             ref={canvasRef}
             className={cn(
-              "cursor-crosshair",
+              "cursor-crosshair block",
               activeTool === 'select' && "cursor-default",
               activeTool === 'draw' && "touch-none"
             )}
           />
+          {/* Clickable overlay for adding annotations */}
+          {activeTool !== 'draw' && activeTool !== 'select' && (
+            <div 
+              className="absolute inset-0 z-10"
+              onClick={handleCanvasInteraction}
+              onTouchStart={(e) => {
+                e.preventDefault();
+                handleCanvasInteraction(e);
+              }}
+            />
+          )}
           <AnnotationLayer
             annotations={currentAnnotations}
             selectedId={selectedId}
