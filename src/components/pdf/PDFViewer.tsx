@@ -58,7 +58,6 @@ export function PDFViewer({
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [pageSize, setPageSize] = useState({ width: 0, height: 0 });
   const lastPinchDistRef = useRef<number | null>(null);
-  const renderTaskRef = useRef<any>(null);
 
   // Pinch-to-zoom handler on PDF container
   useEffect(() => {
@@ -134,12 +133,6 @@ export function PDFViewer({
     if (!pdfDoc || !canvasRef.current) return;
 
     const renderPage = async () => {
-      // Cancel any ongoing render
-      if (renderTaskRef.current) {
-        renderTaskRef.current.cancel();
-        renderTaskRef.current = null;
-      }
-
       const page = await pdfDoc.getPage(currentPage);
       const canvas = canvasRef.current!;
       const context = canvas.getContext('2d')!;
@@ -172,30 +165,14 @@ export function PDFViewer({
       context.clearRect(0, 0, canvas.width, canvas.height);
 
       // Render with transform for proper HiDPI support
-      const renderTask = page.render({
+      await page.render({
         canvasContext: context,
         viewport,
         transform,
-      });
-      
-      renderTaskRef.current = renderTask;
-      
-      try {
-        await renderTask.promise;
-      } catch (err: any) {
-        if (err?.name !== 'RenderingCancelledException') {
-          console.error('Render error:', err);
-        }
-      }
+      }).promise;
     };
 
     renderPage();
-
-    return () => {
-      if (renderTaskRef.current) {
-        renderTaskRef.current.cancel();
-      }
-    };
   }, [pdfDoc, currentPage, scale]);
 
   const getEventCoords = (e: React.MouseEvent | React.TouchEvent) => {
@@ -228,29 +205,29 @@ export function PDFViewer({
   };
 
   const handleCanvasInteraction = (e: React.MouseEvent | React.TouchEvent) => {
-    console.log('Canvas interaction:', activeTool, e.type);
-    
+    // Prevent default to avoid scrolling on touch
+    if ('touches' in e) {
+      e.preventDefault();
+    }
+
     if (activeTool === 'select') {
       onSelect(null);
       return;
     }
 
     const coords = getEventCoords(e);
-    console.log('Coords:', coords);
     if (!coords) return;
 
     // Normalize coordinates to scale=1 for storage
     const x = coords.x / scale;
     const y = coords.y / scale;
-    console.log('Normalized:', x, y);
 
     if (activeTool === 'text') {
-      console.log('Adding text annotation');
       onAnnotationAdd({
         id: crypto.randomUUID(),
         type: 'text',
-        x,
-        y,
+        x: x - 125,
+        y: y - 10,
         content: '',
         fontSize: toolSettings.fontSize,
         color: toolSettings.textColor,
@@ -304,30 +281,26 @@ export function PDFViewer({
         </button>
       </div>
 
-      {/* Scrollable PDF Container */}
+      {/* Scrollable PDF Container - LTR for correct coordinate calculation */}
       <div 
-        className="max-w-full max-h-[70vh] overflow-auto"
+        className="max-w-full max-h-[70vh] overflow-auto touch-pan-x touch-pan-y"
         style={{ WebkitOverflowScrolling: 'touch', direction: 'ltr' }}
       >
-        {/* PDF Canvas Container */}
+        {/* PDF Canvas */}
         <div
           ref={containerRef}
-          className="relative bg-card rounded-lg shadow-lg cursor-crosshair"
+          className="relative bg-card rounded-lg shadow-lg"
           style={{ width: pageSize.width || 'auto', height: pageSize.height || 'auto', direction: 'ltr' }}
-          onClick={(e) => {
-            if (activeTool !== 'draw') {
-              handleCanvasInteraction(e);
-            }
-          }}
-          onTouchEnd={(e) => {
-            if (activeTool !== 'draw') {
-              handleCanvasInteraction(e);
-            }
-          }}
         >
           <canvas
             ref={canvasRef}
-            className="block"
+            onClick={handleCanvasInteraction}
+            onTouchEnd={handleCanvasInteraction}
+            className={cn(
+              "cursor-crosshair",
+              activeTool === 'select' && "cursor-default",
+              activeTool === 'draw' && "touch-none"
+            )}
           />
           <AnnotationLayer
             annotations={currentAnnotations}
