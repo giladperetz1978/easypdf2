@@ -243,6 +243,7 @@ function AnnotationItem({
         onUpdate={onUpdate}
         onRemove={onRemove}
         scale={scale}
+        activeTool={activeTool}
       />
     );
   }
@@ -293,6 +294,7 @@ function TextAnnotationItem({
   onUpdate,
   onRemove,
   scale,
+  activeTool,
 }: {
   annotation: TextAnnotation;
   isSelected: boolean;
@@ -300,14 +302,40 @@ function TextAnnotationItem({
   onUpdate: (id: string, updates: Record<string, unknown>) => void;
   onRemove: (id: string) => void;
   scale: number;
+  activeTool: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const [isEditing, setIsEditing] = useState(false);
 
+  // Auto-focus and enter edit mode for new empty text boxes
   useEffect(() => {
-    if (isSelected && annotation.content === '' && inputRef.current) {
-      inputRef.current.focus();
+    if (isSelected && annotation.content === '') {
+      setIsEditing(true);
+      setTimeout(() => inputRef.current?.focus(), 50);
     }
   }, [isSelected, annotation.content]);
+
+  // Exit edit mode when clicking outside (deselected)
+  useEffect(() => {
+    if (!isSelected) {
+      setIsEditing(false);
+    }
+  }, [isSelected]);
+
+  const handleClick = (e: React.MouseEvent | React.TouchEvent) => {
+    e.stopPropagation();
+    if (activeTool === 'select' && isSelected && !isEditing) {
+      // Second click on selected text - enter edit mode
+      setIsEditing(true);
+      setTimeout(() => inputRef.current?.focus(), 50);
+    } else {
+      onPointerDown(e);
+    }
+  };
+
+  const handleBlur = () => {
+    setIsEditing(false);
+  };
 
   return (
     <div
@@ -316,21 +344,26 @@ function TextAnnotationItem({
         isSelected && "ring-2 ring-primary rounded"
       )}
       style={{ left: annotation.x * scale, top: annotation.y * scale }}
-      onMouseDown={onPointerDown}
-      onTouchStart={onPointerDown}
+      onMouseDown={handleClick}
+      onTouchStart={handleClick}
     >
       <input
         ref={inputRef}
         type="text"
         value={annotation.content}
         onChange={(e) => onUpdate(annotation.id, { content: e.target.value })}
-        className="bg-transparent border-none outline-none min-w-[100px]"
+        onBlur={handleBlur}
+        readOnly={!isEditing}
+        className={cn(
+          "bg-transparent border-none outline-none min-w-[100px]",
+          !isEditing && "cursor-pointer select-none"
+        )}
         style={{
           fontSize: annotation.fontSize * scale,
           color: annotation.color,
           direction: 'rtl',
         }}
-        placeholder="הקלד טקסט..."
+        placeholder={isEditing ? "הקלד טקסט..." : ""}
       />
       {isSelected && (
         <button
