@@ -82,8 +82,8 @@ export function PDFViewer({
         const dist = Math.sqrt(dx * dx + dy * dy);
         const delta = dist - lastPinchDistRef.current;
         
-        if (Math.abs(delta) > 10) {
-          onScaleChange(Math.min(3, Math.max(0.5, scale + delta * 0.002)));
+        if (Math.abs(delta) > 15) {
+          onScaleChange(Math.min(3, Math.max(0.5, scale + delta * 0.001)));
           lastPinchDistRef.current = dist;
         }
       }
@@ -281,16 +281,16 @@ export function PDFViewer({
         </button>
       </div>
 
-      {/* Scrollable PDF Container */}
+      {/* Scrollable PDF Container - LTR for correct coordinate calculation */}
       <div 
         className="max-w-full max-h-[70vh] overflow-auto touch-pan-x touch-pan-y"
-        style={{ WebkitOverflowScrolling: 'touch' }}
+        style={{ WebkitOverflowScrolling: 'touch', direction: 'ltr' }}
       >
         {/* PDF Canvas */}
         <div
           ref={containerRef}
           className="relative bg-card rounded-lg shadow-lg"
-          style={{ width: pageSize.width || 'auto', height: pageSize.height || 'auto' }}
+          style={{ width: pageSize.width || 'auto', height: pageSize.height || 'auto', direction: 'ltr' }}
         >
           <canvas
             ref={canvasRef}
