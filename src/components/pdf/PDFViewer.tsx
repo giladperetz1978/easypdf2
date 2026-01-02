@@ -176,22 +176,32 @@ export function PDFViewer({
   }, [pdfDoc, currentPage, scale]);
 
   const getEventCoords = (e: React.MouseEvent | React.TouchEvent) => {
-    const rect = canvasRef.current?.getBoundingClientRect();
-    if (!rect) return null;
+    const container = containerRef.current;
+    if (!container) return null;
 
-    if ('touches' in e) {
-      const touch = e.touches[0] || e.changedTouches[0];
-      if (!touch) return null;
+    const rect = container.getBoundingClientRect();
+
+    if ('changedTouches' in e && e.changedTouches.length > 0) {
+      // For touch events, use changedTouches (works for touchend)
+      const touch = e.changedTouches[0];
       return {
         x: touch.clientX - rect.left,
         y: touch.clientY - rect.top,
       };
+    } else if ('touches' in e && e.touches.length > 0) {
+      const touch = e.touches[0];
+      return {
+        x: touch.clientX - rect.left,
+        y: touch.clientY - rect.top,
+      };
+    } else if ('clientX' in e) {
+      return {
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top,
+      };
     }
     
-    return {
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
-    };
+    return null;
   };
 
   const handleCanvasInteraction = (e: React.MouseEvent | React.TouchEvent) => {
