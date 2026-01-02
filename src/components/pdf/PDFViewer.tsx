@@ -226,8 +226,8 @@ export function PDFViewer({
       onAnnotationAdd({
         id: crypto.randomUUID(),
         type: 'text',
-        x: x - 125,
-        y: y - 10,
+        x: x - 15,
+        y: y - 5,
         content: '',
         fontSize: toolSettings.fontSize,
         color: toolSettings.textColor,
