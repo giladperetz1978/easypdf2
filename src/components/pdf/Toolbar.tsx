@@ -10,6 +10,8 @@ import {
   ZoomIn,
   ZoomOut,
   Trash2,
+  Undo2,
+  Redo2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -40,6 +42,10 @@ interface ToolbarProps {
   scale: number;
   onZoomIn: () => void;
   onZoomOut: () => void;
+  onUndo: () => void;
+  onRedo: () => void;
+  canUndo: boolean;
+  canRedo: boolean;
 }
 
 const tools: { id: Tool; icon: React.ReactNode; label: string }[] = [
@@ -72,6 +78,10 @@ export function Toolbar({
   scale,
   onZoomIn,
   onZoomOut,
+  onUndo,
+  onRedo,
+  canUndo,
+  canRedo,
 }: ToolbarProps) {
   return (
     <div className="fixed top-4 left-4 right-4 z-50 animate-fade-in overflow-x-auto">
@@ -203,6 +213,16 @@ export function Toolbar({
           </ToolButton>
         </div>
 
+        {/* Undo/Redo */}
+        <div className="flex items-center gap-1 border-r border-border pr-2 mr-2">
+          <ToolButton title="בטל" onClick={onUndo} disabled={!canUndo}>
+            <Undo2 className="w-4 h-4" />
+          </ToolButton>
+          <ToolButton title="חזור" onClick={onRedo} disabled={!canRedo}>
+            <Redo2 className="w-4 h-4" />
+          </ToolButton>
+        </div>
+
         {/* Actions */}
         <div className="flex items-center gap-1 border-r border-border pr-2 mr-2">
           <Popover>
@@ -236,20 +256,23 @@ interface ToolButtonProps {
   active?: boolean;
   onClick?: () => void;
   title?: string;
+  disabled?: boolean;
 }
 
 const ToolButton = React.forwardRef<HTMLButtonElement, ToolButtonProps>(
-  ({ children, active, onClick, title }, ref) => {
+  ({ children, active, onClick, title, disabled }, ref) => {
     return (
       <button
         ref={ref}
         onClick={onClick}
         title={title}
+        disabled={disabled}
         className={cn(
           "p-2 rounded-md transition-colors",
           active
             ? "bg-tool-active text-tool-active-foreground"
-            : "hover:bg-accent text-foreground"
+            : "hover:bg-accent text-foreground",
+          disabled && "opacity-40 cursor-not-allowed"
         )}
       >
         {children}
