@@ -304,24 +304,30 @@ export function PDFViewer({
         </button>
       </div>
 
-      {/* Scrollable PDF Container - LTR for correct coordinate calculation */}
+      {/* Scrollable PDF Container */}
       <div 
         className="max-w-full max-h-[70vh] overflow-auto"
         style={{ WebkitOverflowScrolling: 'touch', direction: 'ltr' }}
       >
-        {/* PDF Canvas */}
+        {/* PDF Canvas Container */}
         <div
           ref={containerRef}
-          className="relative bg-card rounded-lg shadow-lg"
+          className="relative bg-card rounded-lg shadow-lg cursor-crosshair"
           style={{ width: pageSize.width || 'auto', height: pageSize.height || 'auto', direction: 'ltr' }}
+          onClick={(e) => {
+            if (activeTool !== 'draw') {
+              handleCanvasInteraction(e);
+            }
+          }}
+          onTouchEnd={(e) => {
+            if (activeTool !== 'draw') {
+              handleCanvasInteraction(e);
+            }
+          }}
         >
           <canvas
             ref={canvasRef}
-            className={cn(
-              "cursor-crosshair block",
-              activeTool === 'select' && "cursor-default",
-              activeTool === 'draw' && "touch-none"
-            )}
+            className="block"
           />
           <AnnotationLayer
             annotations={currentAnnotations}
@@ -336,21 +342,6 @@ export function PDFViewer({
             onAnnotationAdd={onAnnotationAdd}
             scale={scale}
           />
-          {/* Clickable overlay for adding annotations - MUST be on top */}
-          {activeTool !== 'draw' && activeTool !== 'select' && (
-            <div 
-              className="absolute inset-0 z-50 cursor-crosshair"
-              onClick={(e) => {
-                console.log('Overlay clicked');
-                handleCanvasInteraction(e);
-              }}
-              onTouchStart={(e) => {
-                console.log('Overlay touched');
-                e.preventDefault();
-                handleCanvasInteraction(e);
-              }}
-            />
-          )}
         </div>
       </div>
     </div>
