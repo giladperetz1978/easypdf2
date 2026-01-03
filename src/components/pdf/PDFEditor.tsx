@@ -59,14 +59,60 @@ export function PDFEditor() {
   }, [saveSignature, pendingSignaturePos, addAnnotation, currentPage]);
 
   const handleDownloadPDF = useCallback(async () => {
+    const pdfContainer = document.querySelector('.relative.bg-card') as HTMLElement;
+    if (!pdfContainer) {
+      toast.error('לא נמצא PDF');
+      return;
+    }
+    
     toast.info('מכין PDF להורדה...');
-    // Simple implementation - would need more work for production
-    toast.success('PDF הורד בהצלחה');
+    try {
+      const canvas = await html2canvas(pdfContainer, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: '#ffffff',
+      });
+      
+      const imgData = canvas.toDataURL('image/jpeg', 0.95);
+      const pdf = new jsPDF({
+        orientation: canvas.width > canvas.height ? 'landscape' : 'portrait',
+        unit: 'px',
+        format: [canvas.width, canvas.height],
+      });
+      
+      pdf.addImage(imgData, 'JPEG', 0, 0, canvas.width, canvas.height);
+      pdf.save('document.pdf');
+      toast.success('PDF הורד בהצלחה');
+    } catch (err) {
+      console.error(err);
+      toast.error('שגיאה ביצירת PDF');
+    }
   }, []);
 
   const handleDownloadImage = useCallback(async () => {
+    const pdfContainer = document.querySelector('.relative.bg-card') as HTMLElement;
+    if (!pdfContainer) {
+      toast.error('לא נמצא PDF');
+      return;
+    }
+    
     toast.info('מכין תמונה להורדה...');
-    toast.success('תמונה הורדה בהצלחה');
+    try {
+      const canvas = await html2canvas(pdfContainer, {
+        scale: 2,
+        useCORS: true,
+        backgroundColor: '#ffffff',
+      });
+      
+      const link = document.createElement('a');
+      link.download = 'document.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      toast.success('תמונה הורדה בהצלחה');
+    } catch (err) {
+      console.error(err);
+      toast.error('שגיאה ביצירת תמונה');
+    }
   }, []);
 
   if (!file) {
