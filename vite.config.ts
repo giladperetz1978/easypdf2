@@ -17,9 +17,9 @@ export default defineConfig(({ mode }) => ({
       registerType: "autoUpdate",
       includeAssets: ["favicon.ico"],
       manifest: {
-        name: "עורך PDF",
-        short_name: "PDF Editor",
-        description: "עורך PDF עם חתימות והערות",
+        name: "PDF fill and sign",
+        short_name: "PDF fill and sign",
+        description: "Fill and sign PDF documents with text, marks and signatures",
         theme_color: "#ffffff",
         background_color: "#ffffff",
         display: "standalone",
