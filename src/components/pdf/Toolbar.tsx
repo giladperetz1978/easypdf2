@@ -12,6 +12,7 @@ import {
   Trash2,
   Undo2,
   Redo2,
+  FilePlus,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -46,6 +47,7 @@ interface ToolbarProps {
   onRedo: () => void;
   canUndo: boolean;
   canRedo: boolean;
+  onNewFile?: () => void;
 }
 
 const tools: { id: Tool; icon: React.ReactNode; label: string }[] = [
@@ -82,10 +84,19 @@ export function Toolbar({
   onRedo,
   canUndo,
   canRedo,
+  onNewFile,
 }: ToolbarProps) {
   return (
     <div className="fixed top-4 left-4 right-4 z-50 animate-fade-in overflow-x-auto">
       <div className="flex items-center gap-1 px-3 py-2 bg-toolbar border border-toolbar-border rounded-lg toolbar-shadow w-max min-w-full justify-center mx-auto">
+        {/* New File Button */}
+        {onNewFile && (
+          <div className="flex items-center gap-1 border-l border-border pl-2 ml-2">
+            <ToolButton title="קובץ חדש" onClick={onNewFile}>
+              <FilePlus className="w-4 h-4" />
+            </ToolButton>
+          </div>
+        )}
         {/* Tools */}
         <div className="flex items-center gap-1 border-l border-border pl-2 ml-2">
           {tools.map((tool) => (
