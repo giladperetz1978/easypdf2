@@ -223,8 +223,9 @@ export function PDFViewer({
     const y = coords.y / scale;
 
     if (activeTool === 'text') {
+      const newId = crypto.randomUUID();
       onAnnotationAdd({
-        id: crypto.randomUUID(),
+        id: newId,
         type: 'text',
         x: x - 125,
         y: y - 10,
@@ -233,6 +234,7 @@ export function PDFViewer({
         color: toolSettings.textColor,
         pageIndex: currentPage,
       });
+      onSelect(newId);
     } else if (activeTool === 'markX') {
       onAnnotationAdd({
         id: crypto.randomUUID(),
