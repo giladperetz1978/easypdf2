@@ -301,13 +301,33 @@ function TextAnnotationItem({
   onRemove: (id: string) => void;
   scale: number;
 }) {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const measureRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    if (isSelected && annotation.content === '' && inputRef.current) {
-      inputRef.current.focus();
+    if (isSelected && annotation.content === '' && textareaRef.current) {
+      textareaRef.current.focus();
     }
   }, [isSelected, annotation.content]);
+
+  // Auto-resize textarea based on content
+  useEffect(() => {
+    if (textareaRef.current) {
+      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = textareaRef.current.scrollHeight + 'px';
+    }
+  }, [annotation.content, annotation.fontSize, scale]);
+
+  // Calculate width based on longest line
+  const getTextWidth = () => {
+    const lines = annotation.content.split('\n');
+    const longestLine = lines.reduce((a, b) => a.length > b.length ? a : b, '');
+    // Approximate width: characters * fontSize * 0.6 (average character width ratio)
+    const minWidth = 100;
+    const charWidth = annotation.fontSize * scale * 0.6;
+    const calculatedWidth = Math.max(longestLine.length * charWidth, minWidth);
+    return calculatedWidth;
+  };
 
   return (
     <div
@@ -319,18 +339,21 @@ function TextAnnotationItem({
       onMouseDown={onPointerDown}
       onTouchStart={onPointerDown}
     >
-      <input
-        ref={inputRef}
-        type="text"
+      <textarea
+        ref={textareaRef}
         value={annotation.content}
         onChange={(e) => onUpdate(annotation.id, { content: e.target.value })}
-        className="bg-transparent border-none outline-none min-w-[100px]"
+        className="bg-transparent border-none outline-none resize-none overflow-hidden"
         style={{
           fontSize: annotation.fontSize * scale,
           color: annotation.color,
           direction: 'rtl',
+          width: getTextWidth(),
+          minWidth: '100px',
+          lineHeight: 1.2,
         }}
         placeholder="הקלד טקסט..."
+        rows={1}
       />
       {isSelected && (
         <button
