@@ -90,7 +90,7 @@ export function PDFEditor() {
         
         const lines = ann.content.split('\n');
         lines.forEach((line, i) => {
-          ctx.fillText(line, ann.x * outputScale, (ann.y + i * ann.fontSize * 1.2) * outputScale);
+          ctx.fillText(line, (ann.x + 40) * outputScale, (ann.y + 5 + i * ann.fontSize * 1.2) * outputScale);
         });
         ctx.restore();
       } else if (ann.type === 'markX' || ann.type === 'markV') {
