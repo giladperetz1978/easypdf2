@@ -472,7 +472,7 @@ function SignatureAnnotationItem({
   return (
     <div
       className={cn(
-        "absolute cursor-move group pointer-events-auto touch-none",
+        "absolute cursor-move group pointer-events-auto touch-none bg-transparent",
         isSelected && "ring-2 ring-primary rounded"
       )}
       style={{
@@ -488,6 +488,7 @@ function SignatureAnnotationItem({
         src={annotation.dataUrl}
         alt="חתימה"
         className="w-full h-full object-contain pointer-events-none"
+        style={{ background: 'transparent' }}
       />
       {isSelected && (
         <button
