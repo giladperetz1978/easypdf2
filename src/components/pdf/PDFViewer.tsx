@@ -224,10 +224,12 @@ export function PDFViewer({
 
     if (activeTool === 'text') {
       const newId = crypto.randomUUID();
+      const isTouch = 'touches' in e || 'changedTouches' in e;
+      const xOffset = isTouch ? 50 : -55;
       onAnnotationAdd({
         id: newId,
         type: 'text',
-        x: x - 55,
+        x: x + xOffset,
         y: y - 10,
         content: '',
         fontSize: toolSettings.fontSize,
