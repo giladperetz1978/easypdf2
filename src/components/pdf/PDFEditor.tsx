@@ -86,7 +86,7 @@ export function PDFEditor() {
         ctx.font = `${ann.fontSize * outputScale}px Arial`;
         ctx.fillStyle = ann.color;
         ctx.textBaseline = 'top';
-        ctx.direction = 'rtl';
+        ctx.textAlign = 'left';
         
         const lines = ann.content.split('\n');
         lines.forEach((line, i) => {
