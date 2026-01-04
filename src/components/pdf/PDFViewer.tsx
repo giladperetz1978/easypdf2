@@ -227,7 +227,7 @@ export function PDFViewer({
       onAnnotationAdd({
         id: newId,
         type: 'text',
-        x: x - 125,
+        x: x - 25,
         y: y - 10,
         content: '',
         fontSize: toolSettings.fontSize,
