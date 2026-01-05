@@ -1,0 +1,4 @@
+project_id = "gtglnhcakenstuppizlm"
+
+[functions.detect-form-fields]
+verify_jwt = false

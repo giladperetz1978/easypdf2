@@ -10,6 +10,7 @@ import { useAnnotations } from '@/hooks/useAnnotations';
 import { useToolSettings } from '@/hooks/useToolSettings';
 import { useSavedSignature } from '@/hooks/useSavedSignature';
 import { useUsers } from '@/hooks/useUsers';
+import { useAIFieldDetection } from '@/hooks/useAIFieldDetection';
 import { jsPDF } from 'jspdf';
 import * as pdfjsLib from 'pdfjs-dist';
 import { toast } from 'sonner';
@@ -35,6 +36,8 @@ export function PDFEditor() {
   const { annotations, selectedId, setSelectedId, addAnnotation, updateAnnotation, removeAnnotation, clearAll, undo, redo, canUndo, canRedo } = useAnnotations();
   const { activeTool, setActiveTool, settings, updateSetting } = useToolSettings();
   const { savedSignature, saveSignature, deleteSignature, hasSignature } = useSavedSignature();
+  const { detectFields, isDetecting } = useAIFieldDetection();
+  const pdfDocRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
 
   const handleSelectUser = useCallback((user: UserProfile) => {
     setSelectedUser(user);
@@ -69,60 +72,147 @@ export function PDFEditor() {
     toast.success('המשתמש נמחק');
   }, [deleteUser, selectedUser]);
 
-  const handleFileSelect = useCallback((selectedFile: File) => {
+  const handleFileSelect = useCallback(async (selectedFile: File) => {
     setFile(selectedFile);
+    
+    // Load PDF and store reference for text extraction
+    try {
+      const arrayBuffer = await selectedFile.arrayBuffer();
+      const pdfDoc = await pdfjsLib.getDocument({
+        data: arrayBuffer,
+        cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/cmaps/',
+        cMapPacked: true,
+        standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/standard_fonts/',
+        useSystemFonts: true,
+        disableFontFace: true,
+      }).promise;
+      pdfDocRef.current = pdfDoc;
+    } catch (err) {
+      console.error('Error loading PDF:', err);
+    }
+    
     setShowAutoFillDialog(true);
   }, []);
 
-  const handleAutoFillConfirm = useCallback(() => {
-    setShowAutoFillDialog(false);
-    setScreen('editor');
-    
-    if (!selectedUser) return;
-
-    // Add user details as text annotations
-    const baseY = 50;
-    const lineHeight = 30;
-    let yPos = baseY;
-
-    const fieldsToAdd = [
-      { label: 'שם', value: `${selectedUser.firstName} ${selectedUser.lastName}` },
-      { label: 'ת.ז.', value: selectedUser.idNumber },
-      { label: 'טלפון', value: selectedUser.phone },
-      { label: 'אימייל', value: selectedUser.email },
-      { label: 'כתובת', value: `${selectedUser.address}, ${selectedUser.city}` },
-    ].filter(f => f.value && f.value.trim() && f.value !== ', ');
-
-    fieldsToAdd.forEach((field) => {
-      addAnnotation({
-        id: crypto.randomUUID(),
-        type: 'text',
-        x: 50,
-        y: yPos,
-        content: `${field.label}: ${field.value}`,
-        fontSize: settings.fontSize,
-        color: '#000000',
-        pageIndex: 1,
-      });
-      yPos += lineHeight;
-    });
-
-    // Add signature if exists
-    if (selectedUser.signature) {
-      addAnnotation({
-        id: crypto.randomUUID(),
-        type: 'signature',
-        x: 50,
-        y: yPos + 20,
-        dataUrl: selectedUser.signature,
-        width: 150,
-        height: 60,
-        pageIndex: 1,
-      });
+  const handleAutoFillConfirm = useCallback(async () => {
+    if (!selectedUser || !pdfDocRef.current) {
+      setShowAutoFillDialog(false);
+      setScreen('editor');
+      return;
     }
 
-    toast.success('הפרטים מולאו אוטומטית');
-  }, [selectedUser, addAnnotation, settings.fontSize]);
+    try {
+      // Extract text from first page
+      const page = await pdfDocRef.current.getPage(1);
+      const textContent = await page.getTextContent();
+      const pdfText = textContent.items
+        .map((item: any) => item.str)
+        .join(' ');
+      
+      const viewport = page.getViewport({ scale: 1 });
+      const pageWidth = viewport.width;
+      const pageHeight = viewport.height;
+
+      // Use AI to detect fields
+      const detection = await detectFields(pdfText, pageWidth, pageHeight);
+      
+      setShowAutoFillDialog(false);
+      setScreen('editor');
+
+      if (detection && detection.fields.length > 0) {
+        // Map user data to field types
+        const userDataMap: Record<string, string> = {
+          firstName: selectedUser.firstName,
+          lastName: selectedUser.lastName,
+          idNumber: selectedUser.idNumber || '',
+          phone: selectedUser.phone || '',
+          email: selectedUser.email || '', // Always English
+          address: selectedUser.address || '',
+          city: selectedUser.city || '',
+        };
+
+        // Add annotations at detected positions
+        detection.fields.forEach((field) => {
+          const value = userDataMap[field.fieldType];
+          if (value) {
+            addAnnotation({
+              id: crypto.randomUUID(),
+              type: 'text',
+              x: field.x,
+              y: field.y,
+              content: value,
+              fontSize: settings.fontSize,
+              color: '#000000',
+              pageIndex: 1,
+            });
+          }
+        });
+
+        // Add signature at detected signature area
+        if (detection.signatureArea && selectedUser.signature) {
+          addAnnotation({
+            id: crypto.randomUUID(),
+            type: 'signature',
+            x: detection.signatureArea.x,
+            y: detection.signatureArea.y,
+            dataUrl: selectedUser.signature,
+            width: 150,
+            height: 60,
+            pageIndex: 1,
+          });
+        }
+
+        toast.success(`זוהו ${detection.fields.length} שדות והפרטים מולאו אוטומטית`);
+      } else {
+        // Fallback: place fields in default positions
+        const baseY = 50;
+        const lineHeight = 30;
+        let yPos = baseY;
+
+        const fieldsToAdd = [
+          { value: `${selectedUser.firstName} ${selectedUser.lastName}` },
+          { value: selectedUser.idNumber },
+          { value: selectedUser.phone },
+          { value: selectedUser.email },
+          { value: `${selectedUser.address}, ${selectedUser.city}` },
+        ].filter(f => f.value && f.value.trim() && f.value !== ', ');
+
+        fieldsToAdd.forEach((field) => {
+          addAnnotation({
+            id: crypto.randomUUID(),
+            type: 'text',
+            x: 50,
+            y: yPos,
+            content: field.value,
+            fontSize: settings.fontSize,
+            color: '#000000',
+            pageIndex: 1,
+          });
+          yPos += lineHeight;
+        });
+
+        if (selectedUser.signature) {
+          addAnnotation({
+            id: crypto.randomUUID(),
+            type: 'signature',
+            x: 50,
+            y: yPos + 20,
+            dataUrl: selectedUser.signature,
+            width: 150,
+            height: 60,
+            pageIndex: 1,
+          });
+        }
+
+        toast.info('לא זוהו שדות - הפרטים הוצבו במיקום ברירת מחדל');
+      }
+    } catch (err) {
+      console.error('Auto-fill error:', err);
+      setShowAutoFillDialog(false);
+      setScreen('editor');
+      toast.error('שגיאה בזיהוי שדות');
+    }
+  }, [selectedUser, detectFields, addAnnotation, settings.fontSize]);
 
   const handleAutoFillCancel = useCallback(() => {
     setShowAutoFillDialog(false);
@@ -431,6 +521,7 @@ export function PDFEditor() {
           user={selectedUser}
           onConfirm={handleAutoFillConfirm}
           onCancel={handleAutoFillCancel}
+          isLoading={isDetecting}
         />
       </>
     );
