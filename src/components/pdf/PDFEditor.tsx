@@ -3,14 +3,26 @@ import { FileUpload } from './FileUpload';
 import { PDFViewer } from './PDFViewer';
 import { Toolbar } from './Toolbar';
 import { SignatureModal } from './SignatureModal';
+import { UserSelectionScreen } from '@/components/user/UserSelectionScreen';
+import { UserDetailsForm } from '@/components/user/UserDetailsForm';
+import { AutoFillDialog } from '@/components/user/AutoFillDialog';
 import { useAnnotations } from '@/hooks/useAnnotations';
 import { useToolSettings } from '@/hooks/useToolSettings';
 import { useSavedSignature } from '@/hooks/useSavedSignature';
+import { useUsers } from '@/hooks/useUsers';
 import { jsPDF } from 'jspdf';
 import * as pdfjsLib from 'pdfjs-dist';
 import { toast } from 'sonner';
+import type { UserProfile } from '@/types/user';
+
+type Screen = 'user-selection' | 'user-form' | 'file-upload' | 'editor';
 
 export function PDFEditor() {
+  const [screen, setScreen] = useState<Screen>('user-selection');
+  const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
+  const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
+  const [showAutoFillDialog, setShowAutoFillDialog] = useState(false);
+  
   const [file, setFile] = useState<File | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
@@ -19,12 +31,118 @@ export function PDFEditor() {
   const [pendingSignaturePos, setPendingSignaturePos] = useState<{x: number, y: number} | null>(null);
   const signatureImagesRef = useRef<Map<string, HTMLImageElement>>(new Map());
 
+  const { users, addUser, updateUser, deleteUser, canAddMore } = useUsers();
   const { annotations, selectedId, setSelectedId, addAnnotation, updateAnnotation, removeAnnotation, clearAll, undo, redo, canUndo, canRedo } = useAnnotations();
   const { activeTool, setActiveTool, settings, updateSetting } = useToolSettings();
   const { savedSignature, saveSignature, deleteSignature, hasSignature } = useSavedSignature();
 
+  const handleSelectUser = useCallback((user: UserProfile) => {
+    setSelectedUser(user);
+    setScreen('file-upload');
+  }, []);
+
+  const handleCreateUser = useCallback(() => {
+    setEditingUser(null);
+    setScreen('user-form');
+  }, []);
+
+  const handleEditUser = useCallback((user: UserProfile) => {
+    setEditingUser(user);
+    setScreen('user-form');
+  }, []);
+
+  const handleSaveUser = useCallback((data: Omit<UserProfile, 'id' | 'createdAt'>) => {
+    if (editingUser) {
+      updateUser(editingUser.id, data);
+    } else {
+      addUser(data);
+    }
+    setEditingUser(null);
+    setScreen('user-selection');
+  }, [editingUser, addUser, updateUser]);
+
+  const handleDeleteUser = useCallback((userId: string) => {
+    deleteUser(userId);
+    if (selectedUser?.id === userId) {
+      setSelectedUser(null);
+    }
+    toast.success('המשתמש נמחק');
+  }, [deleteUser, selectedUser]);
+
+  const handleFileSelect = useCallback((selectedFile: File) => {
+    setFile(selectedFile);
+    setShowAutoFillDialog(true);
+  }, []);
+
+  const handleAutoFillConfirm = useCallback(() => {
+    setShowAutoFillDialog(false);
+    setScreen('editor');
+    
+    if (!selectedUser) return;
+
+    // Add user details as text annotations
+    const baseY = 50;
+    const lineHeight = 30;
+    let yPos = baseY;
+
+    const fieldsToAdd = [
+      { label: 'שם', value: `${selectedUser.firstName} ${selectedUser.lastName}` },
+      { label: 'ת.ז.', value: selectedUser.idNumber },
+      { label: 'טלפון', value: selectedUser.phone },
+      { label: 'אימייל', value: selectedUser.email },
+      { label: 'כתובת', value: `${selectedUser.address}, ${selectedUser.city}` },
+    ].filter(f => f.value && f.value.trim() && f.value !== ', ');
+
+    fieldsToAdd.forEach((field) => {
+      addAnnotation({
+        id: crypto.randomUUID(),
+        type: 'text',
+        x: 50,
+        y: yPos,
+        content: `${field.label}: ${field.value}`,
+        fontSize: settings.fontSize,
+        color: '#000000',
+        pageIndex: 1,
+      });
+      yPos += lineHeight;
+    });
+
+    // Add signature if exists
+    if (selectedUser.signature) {
+      addAnnotation({
+        id: crypto.randomUUID(),
+        type: 'signature',
+        x: 50,
+        y: yPos + 20,
+        dataUrl: selectedUser.signature,
+        width: 150,
+        height: 60,
+        pageIndex: 1,
+      });
+    }
+
+    toast.success('הפרטים מולאו אוטומטית');
+  }, [selectedUser, addAnnotation, settings.fontSize]);
+
+  const handleAutoFillCancel = useCallback(() => {
+    setShowAutoFillDialog(false);
+    setScreen('editor');
+  }, []);
+
   const handlePlaceSignature = useCallback((x: number, y: number) => {
-    if (hasSignature && savedSignature) {
+    // First try to use user's saved signature
+    if (selectedUser?.signature) {
+      addAnnotation({
+        id: crypto.randomUUID(),
+        type: 'signature',
+        x,
+        y,
+        dataUrl: selectedUser.signature,
+        width: 150,
+        height: 60,
+        pageIndex: currentPage,
+      });
+    } else if (hasSignature && savedSignature) {
       addAnnotation({
         id: crypto.randomUUID(),
         type: 'signature',
@@ -39,7 +157,7 @@ export function PDFEditor() {
       setPendingSignaturePos({ x, y });
       setSignatureModalOpen(true);
     }
-  }, [hasSignature, savedSignature, addAnnotation, currentPage]);
+  }, [selectedUser, hasSignature, savedSignature, addAnnotation, currentPage]);
 
   const handleSaveSignature = useCallback((dataUrl: string) => {
     saveSignature(dataUrl);
@@ -266,10 +384,56 @@ export function PDFEditor() {
     setTotalPages(0);
     clearAll();
     signatureImagesRef.current.clear();
+    setScreen('file-upload');
   }, [clearAll]);
 
-  if (!file) {
-    return <FileUpload onFileSelect={setFile} />;
+  const handleBackToUsers = useCallback(() => {
+    setFile(null);
+    setCurrentPage(1);
+    setTotalPages(0);
+    clearAll();
+    signatureImagesRef.current.clear();
+    setSelectedUser(null);
+    setScreen('user-selection');
+  }, [clearAll]);
+
+  // Render based on current screen
+  if (screen === 'user-selection') {
+    return (
+      <UserSelectionScreen
+        users={users}
+        onSelectUser={handleSelectUser}
+        onCreateUser={handleCreateUser}
+        onEditUser={handleEditUser}
+        onDeleteUser={handleDeleteUser}
+        canAddMore={canAddMore}
+      />
+    );
+  }
+
+  if (screen === 'user-form') {
+    return (
+      <UserDetailsForm
+        user={editingUser}
+        onSave={handleSaveUser}
+        onBack={() => setScreen('user-selection')}
+        isEditing={!!editingUser}
+      />
+    );
+  }
+
+  if (screen === 'file-upload' || !file) {
+    return (
+      <>
+        <FileUpload onFileSelect={handleFileSelect} onBack={handleBackToUsers} />
+        <AutoFillDialog
+          isOpen={showAutoFillDialog}
+          user={selectedUser}
+          onConfirm={handleAutoFillConfirm}
+          onCancel={handleAutoFillCancel}
+        />
+      </>
+    );
   }
 
   return (
@@ -283,7 +447,7 @@ export function PDFEditor() {
         onMarkSizeChange={(v) => updateSetting('markSize', v)}
         strokeWidth={settings.strokeWidth}
         onStrokeWidthChange={(v) => updateSetting('strokeWidth', v)}
-        hasSignature={hasSignature}
+        hasSignature={hasSignature || !!selectedUser?.signature}
         onUseSignature={() => {}}
         onCreateSignature={() => setSignatureModalOpen(true)}
         onDeleteSignature={() => { deleteSignature(); toast.success('החתימה נמחקה'); }}

@@ -1,12 +1,14 @@
 import React, { useCallback } from 'react';
-import { Upload, FileText } from 'lucide-react';
+import { Upload, FileText, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
 
 interface FileUploadProps {
   onFileSelect: (file: File) => void;
+  onBack?: () => void;
 }
 
-export function FileUpload({ onFileSelect }: FileUploadProps) {
+export function FileUpload({ onFileSelect, onBack }: FileUploadProps) {
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
       e.preventDefault();
@@ -34,6 +36,14 @@ export function FileUpload({ onFileSelect }: FileUploadProps) {
       onDrop={handleDrop}
       onDragOver={(e) => e.preventDefault()}
     >
+      {onBack && (
+        <div className="absolute top-4 right-4">
+          <Button variant="ghost" size="icon" onClick={onBack}>
+            <ArrowRight className="w-5 h-5" />
+          </Button>
+        </div>
+      )}
+      
       <label
         className={cn(
           "flex flex-col items-center justify-center w-full max-w-lg h-72",
