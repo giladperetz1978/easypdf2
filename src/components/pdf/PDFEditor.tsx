@@ -73,8 +73,6 @@ export function PDFEditor() {
   }, [deleteUser, selectedUser]);
 
   const handleFileSelect = useCallback(async (selectedFile: File) => {
-    setFile(selectedFile);
-    
     // Load PDF and store reference for text extraction
     try {
       const arrayBuffer = await selectedFile.arrayBuffer();
@@ -87,11 +85,12 @@ export function PDFEditor() {
         disableFontFace: true,
       }).promise;
       pdfDocRef.current = pdfDoc;
+      setFile(selectedFile);
+      setShowAutoFillDialog(true);
     } catch (err) {
       console.error('Error loading PDF:', err);
+      toast.error('שגיאה בטעינת הקובץ. נסה קובץ PDF אחר.');
     }
-    
-    setShowAutoFillDialog(true);
   }, []);
 
   const handleAutoFillConfirm = useCallback(async () => {
