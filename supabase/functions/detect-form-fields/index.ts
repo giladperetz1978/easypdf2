@@ -77,7 +77,7 @@ Field types: firstName, lastName, idNumber, phone, email, address, city`;
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'google/gemini-2.5-flash',
+        model: 'google/gemini-3-flash-preview',
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: `Analyze this form text and identify field positions:\n\n${pdfText.substring(0, 8000)}` }
