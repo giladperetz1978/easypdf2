@@ -25,10 +25,10 @@ serve(async (req) => {
   }
 
   try {
-    const { pdfText, pageWidth, pageHeight } = await req.json();
+    const { pdfText, pageWidth, pageHeight, pageImage } = await req.json();
 
-    if (!pdfText) {
-      return new Response(JSON.stringify({ error: 'PDF text is required' }), {
+    if (!pdfText && !pageImage) {
+      return new Response(JSON.stringify({ error: 'PDF text or image is required' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
@@ -43,32 +43,65 @@ serve(async (req) => {
     console.log('Text length:', pdfText.length);
     console.log('Page dimensions:', pageWidth, 'x', pageHeight);
 
-    const systemPrompt = `You are an expert at analyzing form documents and identifying field locations.
-Your task is to analyze the extracted text from a PDF form and identify where user data should be filled in.
+    const systemPrompt = `You are an expert at analyzing form documents and identifying EXACT field locations for auto-fill.
+You are analyzing an IMAGE of a form. Your task is to find the EXACT pixel positions where user data should be typed.
 
-IMPORTANT RULES:
+CRITICAL RULES:
 1. Identify the document language (Hebrew 'he' or English 'en') based on the majority of text
-2. Look for common form field labels like:
-   - Hebrew: שם פרטי, שם משפחה, ת.ז., תעודת זהות, טלפון, נייד, דוא"ל, אימייל, כתובת, עיר
-   - English: First Name, Last Name, ID, Phone, Email, Address, City
-3. For each field found, estimate the X,Y position where the VALUE should be placed (not the label)
-4. The coordinates should be relative percentages (0-100) of page width/height
-5. In RTL documents (Hebrew), values typically appear to the LEFT of labels
-6. Email is ALWAYS in English regardless of document language
-7. Look for signature areas marked with "חתימה", "signature", or empty lines/boxes at the bottom
+2. Look for form field indicators:
+   - Empty lines next to labels (______, ........, or blank spaces)
+   - Text boxes or input areas
+   - Labels like: שם פרטי, שם משפחה, ת.ז., טלפון, דוא"ל, כתובת, עיר (Hebrew)
+   - Labels like: First Name, Last Name, ID, Phone, Email, Address, City (English)
+3. Return the EXACT X,Y percentage position (0-100) where TEXT SHOULD BE TYPED
+   - NOT the label position - the INPUT/BLANK AREA position
+   - For RTL (Hebrew) forms: input is usually to the LEFT of the label
+   - For LTR (English) forms: input is usually to the RIGHT of the label
+4. If you see underlines (______) or dots (......), place the field at the START of that line
+5. Email is ALWAYS filled in English regardless of document language
+6. Look for signature areas: "חתימה", "signature", empty boxes at bottom
 
-Respond ONLY with valid JSON in this exact format:
+ACCURACY IS CRITICAL - measure positions carefully from the image!
+
+Respond ONLY with valid JSON:
 {
   "documentLanguage": "he" or "en",
   "fields": [
-    { "fieldType": "firstName", "x": 50, "y": 20, "language": "he" },
-    { "fieldType": "lastName", "x": 50, "y": 25, "language": "he" },
-    ...
+    { "fieldType": "firstName", "x": 25, "y": 30, "language": "he" },
+    { "fieldType": "lastName", "x": 25, "y": 35, "language": "he" }
   ],
-  "signatureArea": { "x": 70, "y": 90 } or null
+  "signatureArea": { "x": 20, "y": 85 } or null
 }
 
 Field types: firstName, lastName, idNumber, phone, email, address, city`;
+
+    // Build messages based on whether we have an image
+    const messages: any[] = [
+      { role: 'system', content: systemPrompt }
+    ];
+
+    if (pageImage) {
+      // Use vision with the actual page image
+      messages.push({
+        role: 'user',
+        content: [
+          {
+            type: 'image_url',
+            image_url: { url: pageImage }
+          },
+          {
+            type: 'text',
+            text: `Analyze this form image and identify the EXACT positions where user data should be filled in. The page dimensions are ${pageWidth}x${pageHeight} pixels. Return percentage-based coordinates (0-100).${pdfText ? `\n\nExtracted text for context:\n${pdfText.substring(0, 3000)}` : ''}`
+          }
+        ]
+      });
+    } else {
+      // Fallback to text-only analysis
+      messages.push({
+        role: 'user',
+        content: `Analyze this form text and identify field positions:\n\n${pdfText.substring(0, 8000)}`
+      });
+    }
 
     const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST',
@@ -77,11 +110,8 @@ Field types: firstName, lastName, idNumber, phone, email, address, city`;
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'google/gemini-3-flash-preview',
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: `Analyze this form text and identify field positions:\n\n${pdfText.substring(0, 8000)}` }
-        ],
+        model: 'google/gemini-2.5-flash', // Use 2.5 for better vision support
+        messages,
       }),
     });
 
