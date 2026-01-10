@@ -113,8 +113,24 @@ export function PDFEditor() {
       const pageWidth = viewport.width;
       const pageHeight = viewport.height;
 
-      // Use AI to detect fields
-      const detection = await detectFields(pdfText, pageWidth, pageHeight);
+      // Render page to image for vision AI
+      const renderScale = 1.5; // Good quality without being too large
+      const renderViewport = page.getViewport({ scale: renderScale });
+      const canvas = document.createElement('canvas');
+      canvas.width = renderViewport.width;
+      canvas.height = renderViewport.height;
+      const ctx = canvas.getContext('2d')!;
+      
+      await page.render({
+        canvasContext: ctx,
+        viewport: renderViewport,
+      }).promise;
+      
+      // Convert to base64 image
+      const pageImage = canvas.toDataURL('image/jpeg', 0.8);
+
+      // Use AI to detect fields with vision
+      const detection = await detectFields(pdfText, pageWidth, pageHeight, pageImage);
       
       setShowAutoFillDialog(false);
       setScreen('editor');
