@@ -21,15 +21,14 @@ export function useAIFieldDetection() {
   const detectFields = useCallback(async (
     pdfText: string,
     pageWidth: number,
-    pageHeight: number,
-    pageImage?: string
+    pageHeight: number
   ): Promise<DetectionResult | null> => {
     setIsDetecting(true);
     setError(null);
 
     try {
       const { data, error: fnError } = await supabase.functions.invoke('detect-form-fields', {
-        body: { pdfText, pageWidth, pageHeight, pageImage }
+        body: { pdfText, pageWidth, pageHeight }
       });
 
       if (fnError) {
