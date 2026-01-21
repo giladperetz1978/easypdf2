@@ -1,4 +1,4 @@
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback, useRef, useEffect, useState } from 'react';
 import { Upload, FileText, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,15 @@ interface FileUploadProps {
 
 export function FileUpload({ onFileSelect, onBack }: FileUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    // Detect mobile/touch device
+    const checkMobile = () => {
+      setIsMobile('ontouchstart' in window || navigator.maxTouchPoints > 0);
+    };
+    checkMobile();
+  }, []);
 
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
@@ -37,11 +46,6 @@ export function FileUpload({ onFileSelect, onBack }: FileUploadProps) {
     [onFileSelect]
   );
 
-  const handleClick = useCallback(() => {
-    // Programmatically trigger file input on mobile
-    inputRef.current?.click();
-  }, []);
-
   const handleDragOver = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
@@ -61,18 +65,9 @@ export function FileUpload({ onFileSelect, onBack }: FileUploadProps) {
         </div>
       )}
       
-      {/* Hidden file input - works better on mobile when separate */}
-      <input
-        ref={inputRef}
-        type="file"
-        accept="application/pdf,.pdf"
-        className="hidden"
-        onChange={handleChange}
-      />
-
-      {/* Clickable upload area */}
-      <div
-        onClick={handleClick}
+      {/* Use label with htmlFor for reliable mobile file selection */}
+      <label
+        htmlFor="pdf-file-input"
         className={cn(
           "flex flex-col items-center justify-center w-full max-w-lg",
           "min-h-[280px] sm:h-72",
@@ -87,28 +82,49 @@ export function FileUpload({ onFileSelect, onBack }: FileUploadProps) {
           </div>
           <div className="text-center">
             <p className="text-lg font-medium text-foreground">
-              גרור קובץ PDF לכאן
+              {isMobile ? 'לחץ כאן לבחירת קובץ' : 'גרור קובץ PDF לכאן'}
             </p>
             <p className="text-sm text-muted-foreground mt-1">
-              או לחץ לבחירת קובץ
+              {isMobile ? 'קבצי PDF בלבד' : 'או לחץ לבחירת קובץ'}
             </p>
           </div>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <FileText className="w-4 h-4" />
-            <span>קבצי PDF בלבד</span>
-          </div>
+          {!isMobile && (
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <FileText className="w-4 h-4" />
+              <span>קבצי PDF בלבד</span>
+            </div>
+          )}
         </div>
-      </div>
+        
+        {/* Input inside label for reliable association */}
+        <input
+          ref={inputRef}
+          id="pdf-file-input"
+          type="file"
+          accept="application/pdf,.pdf"
+          className="sr-only"
+          onChange={handleChange}
+        />
+      </label>
 
-      {/* Extra button for mobile - more visible tap target */}
-      <Button 
-        onClick={handleClick}
-        className="mt-6 w-full max-w-xs sm:hidden"
-        size="lg"
-      >
-        <Upload className="w-5 h-5 ml-2" />
-        בחר קובץ PDF
-      </Button>
+      {/* Extra button for mobile - uses label trigger */}
+      {isMobile && (
+        <label
+          htmlFor="pdf-file-input"
+          className="mt-6 w-full max-w-xs"
+        >
+          <Button 
+            asChild
+            className="w-full"
+            size="lg"
+          >
+            <span>
+              <Upload className="w-5 h-5 ml-2" />
+              בחר קובץ PDF
+            </span>
+          </Button>
+        </label>
+      )}
     </div>
   );
 }
