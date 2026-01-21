@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useEffect, useState } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { Upload, FileText, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -10,15 +10,6 @@ interface FileUploadProps {
 
 export function FileUpload({ onFileSelect, onBack }: FileUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => {
-    // Detect mobile/touch device
-    const checkMobile = () => {
-      setIsMobile('ontouchstart' in window || navigator.maxTouchPoints > 0);
-    };
-    checkMobile();
-  }, []);
 
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
@@ -65,66 +56,60 @@ export function FileUpload({ onFileSelect, onBack }: FileUploadProps) {
         </div>
       )}
       
-      {/* Use label with htmlFor for reliable mobile file selection */}
-      <label
-        htmlFor="pdf-file-input"
+      {/* Upload area with transparent file input overlay - most reliable for mobile */}
+      <div
         className={cn(
-          "flex flex-col items-center justify-center w-full max-w-lg",
+          "relative flex flex-col items-center justify-center w-full max-w-lg",
           "min-h-[280px] sm:h-72",
           "border-2 border-dashed border-border rounded-lg",
           "bg-card hover:bg-accent/50 active:bg-accent/70 transition-colors cursor-pointer",
           "touch-manipulation select-none"
         )}
       >
-        <div className="flex flex-col items-center gap-4 p-6">
+        {/* Transparent file input covering the entire area */}
+        <input
+          ref={inputRef}
+          type="file"
+          accept="application/pdf,.pdf"
+          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+          onChange={handleChange}
+        />
+        
+        <div className="flex flex-col items-center gap-4 p-6 pointer-events-none">
           <div className="p-4 rounded-full bg-secondary transition-colors">
             <Upload className="w-10 h-10 text-muted-foreground" />
           </div>
           <div className="text-center">
             <p className="text-lg font-medium text-foreground">
-              {isMobile ? 'לחץ כאן לבחירת קובץ' : 'גרור קובץ PDF לכאן'}
+              לחץ כאן לבחירת קובץ PDF
             </p>
             <p className="text-sm text-muted-foreground mt-1">
-              {isMobile ? 'קבצי PDF בלבד' : 'או לחץ לבחירת קובץ'}
+              או גרור קובץ לכאן
             </p>
           </div>
-          {!isMobile && (
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <FileText className="w-4 h-4" />
-              <span>קבצי PDF בלבד</span>
-            </div>
-          )}
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <FileText className="w-4 h-4" />
+            <span>קבצי PDF בלבד</span>
+          </div>
         </div>
-        
-        {/* Input inside label for reliable association */}
+      </div>
+
+      {/* Extra visible button with its own file input - backup for mobile */}
+      <div className="relative mt-6 w-full max-w-xs sm:hidden">
         <input
-          ref={inputRef}
-          id="pdf-file-input"
           type="file"
           accept="application/pdf,.pdf"
-          className="sr-only"
+          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
           onChange={handleChange}
         />
-      </label>
-
-      {/* Extra button for mobile - uses label trigger */}
-      {isMobile && (
-        <label
-          htmlFor="pdf-file-input"
-          className="mt-6 w-full max-w-xs"
+        <Button 
+          className="w-full pointer-events-none"
+          size="lg"
         >
-          <Button 
-            asChild
-            className="w-full"
-            size="lg"
-          >
-            <span>
-              <Upload className="w-5 h-5 ml-2" />
-              בחר קובץ PDF
-            </span>
-          </Button>
-        </label>
-      )}
+          <Upload className="w-5 h-5 ml-2" />
+          בחר קובץ PDF
+        </Button>
+      </div>
     </div>
   );
 }
