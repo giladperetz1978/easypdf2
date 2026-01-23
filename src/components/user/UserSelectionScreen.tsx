@@ -1,4 +1,4 @@
-import { User, Plus, Edit, Trash2 } from 'lucide-react';
+import { User, Plus, Edit, Trash2, UserCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import type { UserProfile } from '@/types/user';
@@ -21,6 +21,7 @@ interface UserSelectionScreenProps {
   onCreateUser: () => void;
   onEditUser: (user: UserProfile) => void;
   onDeleteUser: (userId: string) => void;
+  onGuestEntry: () => void;
   canAddMore: boolean;
 }
 
@@ -30,6 +31,7 @@ export function UserSelectionScreen({
   onCreateUser,
   onEditUser,
   onDeleteUser,
+  onGuestEntry,
   canAddMore,
 }: UserSelectionScreenProps) {
   return (
@@ -124,6 +126,16 @@ export function UserSelectionScreen({
               יצירת משתמש חדש
             </Button>
           )}
+
+          {/* Guest Entry Button */}
+          <Button
+            variant="ghost"
+            className="w-full h-14 text-muted-foreground hover:text-foreground"
+            onClick={onGuestEntry}
+          >
+            <UserCircle className="w-5 h-5 ml-2" />
+            הכנס כאורח
+          </Button>
         </div>
       </div>
     </div>
