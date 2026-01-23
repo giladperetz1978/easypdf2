@@ -59,12 +59,12 @@ export function SplashScreen({ onComplete, duration = 2000 }: SplashScreenProps)
       
       {/* App Title */}
       <div className="mt-10 text-center animate-fade-in" style={{ animationDelay: '0.2s' }}>
-        <h1 className="text-3xl font-bold text-amber-900/90 tracking-wide">
-          PDF Filler
-        </h1>
-        <p className="mt-2 text-amber-800/60 text-lg">
-          מילוי טפסים בקלות
+        <p className="text-xl text-amber-800/70 tracking-wide">
+          Feel easy to Fill
         </p>
+        <h1 className="text-4xl font-bold text-amber-900/90 tracking-wide mt-1">
+          PDF filler
+        </h1>
       </div>
       
       {/* Loading indicator */}
