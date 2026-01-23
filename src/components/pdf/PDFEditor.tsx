@@ -4,6 +4,7 @@ import { PDFViewer } from './PDFViewer';
 import { Toolbar } from './Toolbar';
 import { SignatureModal } from './SignatureModal';
 import { LoadingScreen } from './LoadingScreen';
+import { SplashScreen } from './SplashScreen';
 import { UserSelectionScreen } from '@/components/user/UserSelectionScreen';
 import { UserDetailsForm } from '@/components/user/UserDetailsForm';
 import { AutoFillDialog } from '@/components/user/AutoFillDialog';
@@ -17,13 +18,14 @@ import * as pdfjsLib from 'pdfjs-dist';
 import { toast } from 'sonner';
 import type { UserProfile } from '@/types/user';
 
-type Screen = 'user-selection' | 'user-form' | 'file-upload' | 'editor';
+type Screen = 'splash' | 'user-selection' | 'user-form' | 'file-upload' | 'editor';
 
 export function PDFEditor() {
-  const [screen, setScreen] = useState<Screen>('user-selection');
+  const [screen, setScreen] = useState<Screen>('splash');
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
   const [showAutoFillDialog, setShowAutoFillDialog] = useState(false);
+  const [isGuest, setIsGuest] = useState(false);
   
   const [file, setFile] = useState<File | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
@@ -40,8 +42,19 @@ export function PDFEditor() {
   const { detectFields, isDetecting } = useAIFieldDetection();
   const pdfDocRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
 
+  const handleSplashComplete = useCallback(() => {
+    setScreen('user-selection');
+  }, []);
+
   const handleSelectUser = useCallback((user: UserProfile) => {
+    setIsGuest(false);
     setSelectedUser(user);
+    setScreen('file-upload');
+  }, []);
+
+  const handleGuestEntry = useCallback(() => {
+    setIsGuest(true);
+    setSelectedUser(null);
     setScreen('file-upload');
   }, []);
 
@@ -92,8 +105,13 @@ export function PDFEditor() {
       console.error('Error loading PDF:', err);
     }
     
-    setShowAutoFillDialog(true);
-  }, []);
+    // Show auto-fill dialog only for registered users, not guests
+    if (!isGuest && selectedUser) {
+      setShowAutoFillDialog(true);
+    } else {
+      setScreen('editor');
+    }
+  }, [isGuest, selectedUser]);
 
   const handleAutoFillConfirm = useCallback(async () => {
     if (!selectedUser || !pdfDocRef.current) {
@@ -489,6 +507,10 @@ export function PDFEditor() {
   }, [clearAll]);
 
   // Render based on current screen
+  if (screen === 'splash') {
+    return <SplashScreen onComplete={handleSplashComplete} duration={2500} />;
+  }
+
   if (screen === 'user-selection') {
     return (
       <UserSelectionScreen
@@ -497,6 +519,7 @@ export function PDFEditor() {
         onCreateUser={handleCreateUser}
         onEditUser={handleEditUser}
         onDeleteUser={handleDeleteUser}
+        onGuestEntry={handleGuestEntry}
         canAddMore={canAddMore}
       />
     );
