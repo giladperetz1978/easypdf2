@@ -81,21 +81,17 @@ export function FileUpload({ onFileSelect, onBack }: FileUploadProps) {
           </div>
           <div className="text-center">
             <p className="text-lg font-medium text-foreground">
-              לחץ כאן לבחירת קובץ PDF
+              לחץ או גרור קובץ PDF
             </p>
             <p className="text-sm text-muted-foreground mt-1">
-              או גרור קובץ לכאן
+              קבצי PDF בלבד
             </p>
-          </div>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <FileText className="w-4 h-4" />
-            <span>קבצי PDF בלבד</span>
           </div>
         </div>
       </div>
 
-      {/* Extra visible button with its own file input - backup for mobile */}
-      <div className="relative mt-6 w-full max-w-xs sm:hidden">
+      {/* Extra visible button - always visible, backup for mobile */}
+      <div className="relative mt-6 w-full max-w-xs">
         <input
           type="file"
           accept="application/pdf,.pdf"
@@ -105,6 +101,7 @@ export function FileUpload({ onFileSelect, onBack }: FileUploadProps) {
         <Button 
           className="w-full pointer-events-none"
           size="lg"
+          variant="default"
         >
           <Upload className="w-5 h-5 ml-2" />
           בחר קובץ PDF
