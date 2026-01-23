@@ -3,6 +3,7 @@ import { FileUpload } from './FileUpload';
 import { PDFViewer } from './PDFViewer';
 import { Toolbar } from './Toolbar';
 import { SignatureModal } from './SignatureModal';
+import { LoadingScreen } from './LoadingScreen';
 import { UserSelectionScreen } from '@/components/user/UserSelectionScreen';
 import { UserDetailsForm } from '@/components/user/UserDetailsForm';
 import { AutoFillDialog } from '@/components/user/AutoFillDialog';
@@ -516,8 +517,14 @@ export function PDFEditor() {
     return (
       <>
         <FileUpload onFileSelect={handleFileSelect} onBack={handleBackToUsers} />
+        {isDetecting && (
+          <LoadingScreen 
+            message="מזהה שדות במסמך..." 
+            subMessage="ממלא פרטים אוטומטית"
+          />
+        )}
         <AutoFillDialog
-          isOpen={showAutoFillDialog}
+          isOpen={showAutoFillDialog && !isDetecting}
           user={selectedUser}
           onConfirm={handleAutoFillConfirm}
           onCancel={handleAutoFillCancel}
