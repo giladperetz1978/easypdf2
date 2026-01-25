@@ -30,10 +30,18 @@ jobs:
       - name: Build Vite project
         run: npm run build
 
+      
       - name: Install Capacitor + Android
         run: |
           npm install @capacitor/core @capacitor/cli @capacitor/android
+          if [ ! -f capacitor.config.ts ]; then
+            npx cap init "Easy PDF Fill & Sign" "com.gilad.easypdf" --web-dir=dist --npm-client=npm --skip-deps
+          fi
+          if [ ! -d android ]; then
+          npx cap add android
+          fi
           npx cap sync android
+
 
       - name: Install JDK for Android build
         uses: actions/setup-java@v3
