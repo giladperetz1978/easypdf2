@@ -31,12 +31,12 @@ jobs:
         run: npm run build
 
       
+      
       - name: Install Capacitor + Android
         run: |
           npm install @capacitor/core @capacitor/cli @capacitor/android
-          
           if [ ! -f capacitor.config.ts ]; then
-          npx cap init "Easy PDF Fill & Sign" "com.gilad.easypdf" --web-dir=dist --skip-deps
+          npx cap init "Easy PDF Fill & Sign" "com.gilad.easypdf" --web-dir=dist
           fi
           if [ ! -d android ]; then
           npx cap add android
