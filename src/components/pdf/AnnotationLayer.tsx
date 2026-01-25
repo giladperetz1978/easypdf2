@@ -352,7 +352,7 @@ function TextAnnotationItem({
           minWidth: '100px',
           lineHeight: 1.2,
         }}
-        placeholder="הקלד טקסט..."
+        placeholder="Type here..."
         rows={1}
       />
       {isSelected && (
