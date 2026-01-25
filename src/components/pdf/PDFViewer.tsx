@@ -58,6 +58,10 @@ export function PDFViewer({
   const [pdfDoc, setPdfDoc] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [pageSize, setPageSize] = useState({ width: 0, height: 0 });
   const lastPinchDistRef = useRef<number | null>(null);
+  
+  // Track touch start position to differentiate tap vs pan
+  const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  const TAP_THRESHOLD = 10; // Max movement in pixels to still count as a tap
 
   // Pinch-to-zoom handler on PDF container
   useEffect(() => {
@@ -204,10 +208,32 @@ export function PDFViewer({
     return null;
   };
 
+  const handleTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length === 1) {
+      const touch = e.touches[0];
+      touchStartRef.current = {
+        x: touch.clientX,
+        y: touch.clientY,
+        time: Date.now(),
+      };
+    }
+  };
+
   const handleCanvasInteraction = (e: React.MouseEvent | React.TouchEvent) => {
-    // Prevent default to avoid scrolling on touch
-    if ('touches' in e) {
-      e.preventDefault();
+    // For touch events, check if it was a tap (no significant movement)
+    if ('changedTouches' in e) {
+      if (touchStartRef.current) {
+        const touch = e.changedTouches[0];
+        const dx = Math.abs(touch.clientX - touchStartRef.current.x);
+        const dy = Math.abs(touch.clientY - touchStartRef.current.y);
+        
+        // If moved more than threshold, it's a pan - don't create annotation
+        if (dx > TAP_THRESHOLD || dy > TAP_THRESHOLD) {
+          touchStartRef.current = null;
+          return;
+        }
+      }
+      touchStartRef.current = null;
     }
 
     if (activeTool === 'select') {
@@ -297,6 +323,7 @@ export function PDFViewer({
           <canvas
             ref={canvasRef}
             onClick={handleCanvasInteraction}
+            onTouchStart={handleTouchStart}
             onTouchEnd={handleCanvasInteraction}
             className={cn(
               "cursor-crosshair",
