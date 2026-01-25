@@ -52,6 +52,7 @@ jobs:
       - name: Build Android App Bundle (AAB)
         run: |
           cd android
+          chmod +x ./gradlew
           ./gradlew wrapper --gradle-version 8.7 --distribution-type all
           ./gradlew bundleRelease --no-daemon --stacktrace
 
