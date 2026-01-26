@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { FileUpload } from './FileUpload';
 import { PDFViewer } from './PDFViewer';
 import { Toolbar } from './Toolbar';
@@ -26,6 +26,13 @@ export function PDFEditor() {
   const { isLanguageSelected, t } = useLanguage();
   const [screen, setScreen] = useState<Screen>('splash');
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
+
+  // When language is selected, move to user selection screen
+  useEffect(() => {
+    if (isLanguageSelected && screen === 'language') {
+      setScreen('user-selection');
+    }
+  }, [isLanguageSelected, screen]);
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
   const [showAutoFillDialog, setShowAutoFillDialog] = useState(false);
   const [isGuest, setIsGuest] = useState(false);
