@@ -10,6 +10,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Loader2 } from 'lucide-react';
+import { useLanguage } from '@/i18n/LanguageContext';
 import type { UserProfile } from '@/types/user';
 
 interface AutoFillDialogProps {
@@ -27,25 +28,27 @@ export function AutoFillDialog({
   onCancel,
   isLoading = false,
 }: AutoFillDialogProps) {
+  const { t } = useLanguage();
+  
   if (!user) return null;
 
   return (
     <AlertDialog open={isOpen} onOpenChange={(open) => !open && !isLoading && onCancel()}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>מילוי אוטומטי חכם</AlertDialogTitle>
+          <AlertDialogTitle>{t('autoFill.title')}</AlertDialogTitle>
           <AlertDialogDescription>
             {isLoading ? (
               <span className="flex items-center gap-2">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                מנתח את המסמך ומזהה שדות...
+                {t('autoFill.description')}
               </span>
             ) : (
               <>
-                האם למלא אוטומטית את הפרטים של {user.firstName} {user.lastName}?
+                {t('autoFill.description')}
                 <br />
                 <span className="text-xs text-muted-foreground mt-1 block">
-                  המערכת תזהה את השדות במסמך ותמלא אותם בשפה המתאימה
+                  {user.firstName} {user.lastName}
                 </span>
               </>
             )}
@@ -53,16 +56,16 @@ export function AutoFillDialog({
         </AlertDialogHeader>
         <AlertDialogFooter className="flex-row-reverse gap-2">
           <AlertDialogCancel onClick={onCancel} disabled={isLoading}>
-            לא, תודה
+            {t('autoFill.cancel')}
           </AlertDialogCancel>
           <AlertDialogAction onClick={onConfirm} disabled={isLoading}>
             {isLoading ? (
               <span className="flex items-center gap-2">
                 <Loader2 className="h-4 w-4 animate-spin" />
-                מזהה...
+                ...
               </span>
             ) : (
-              'כן, מלא פרטים'
+              t('autoFill.confirm')
             )}
           </AlertDialogAction>
         </AlertDialogFooter>

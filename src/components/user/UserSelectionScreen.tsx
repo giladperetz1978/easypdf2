@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import type { UserProfile } from '@/types/user';
 import { MAX_USERS } from '@/types/user';
+import { useLanguage } from '@/i18n/LanguageContext';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,13 +35,15 @@ export function UserSelectionScreen({
   onGuestEntry,
   canAddMore,
 }: UserSelectionScreenProps) {
+  const { t } = useLanguage();
+
   return (
     <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-2">
-          <h1 className="text-2xl font-bold text-foreground">בחירת משתמש</h1>
+          <h1 className="text-2xl font-bold text-foreground">{t('userSelection.title')}</h1>
           <p className="text-muted-foreground text-sm">
-            בחר משתמש קיים או צור משתמש חדש ({users.length}/{MAX_USERS})
+            {t('userSelection.subtitle')} ({users.length}/{MAX_USERS})
           </p>
         </div>
 
@@ -76,7 +79,7 @@ export function UserSelectionScreen({
                       e.stopPropagation();
                       onEditUser(user);
                     }}
-                    title="עריכת פרטים"
+                    title={t('userSelection.editDetails')}
                   >
                     <Edit className="w-4 h-4" />
                   </Button>
@@ -87,26 +90,25 @@ export function UserSelectionScreen({
                         variant="ghost"
                         size="icon"
                         onClick={(e) => e.stopPropagation()}
-                        title="מחיקת משתמש"
+                        title={t('userSelection.deleteUser')}
                       >
                         <Trash2 className="w-4 h-4 text-destructive" />
                       </Button>
                     </AlertDialogTrigger>
                     <AlertDialogContent>
                       <AlertDialogHeader>
-                        <AlertDialogTitle>מחיקת משתמש</AlertDialogTitle>
+                        <AlertDialogTitle>{t('userSelection.deleteConfirmTitle')}</AlertDialogTitle>
                         <AlertDialogDescription>
-                          האם אתה בטוח שברצונך למחוק את {user.firstName} {user.lastName}?
-                          פעולה זו לא ניתנת לביטול.
+                          {t('userSelection.deleteConfirmDescription', { name: `${user.firstName} ${user.lastName}` })}
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter className="flex-row-reverse gap-2">
-                        <AlertDialogCancel>ביטול</AlertDialogCancel>
+                        <AlertDialogCancel>{t('userSelection.cancel')}</AlertDialogCancel>
                         <AlertDialogAction
                           onClick={() => onDeleteUser(user.id)}
                           className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                         >
-                          מחק
+                          {t('userSelection.delete')}
                         </AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>
@@ -123,7 +125,7 @@ export function UserSelectionScreen({
               onClick={onCreateUser}
             >
               <Plus className="w-5 h-5 ml-2" />
-              יצירת משתמש חדש
+              {t('userSelection.createNew')}
             </Button>
           )}
 
@@ -134,7 +136,7 @@ export function UserSelectionScreen({
             onClick={onGuestEntry}
           >
             <UserCircle className="w-5 h-5 ml-2" />
-            הכנס כאורח
+            {t('userSelection.guestEntry')}
           </Button>
         </div>
       </div>

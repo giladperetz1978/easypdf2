@@ -1,9 +1,10 @@
 import { useState, useRef, useEffect } from 'react';
-import { ArrowRight, Save, Trash2 } from 'lucide-react';
+import { ArrowRight, ArrowLeft, Save, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card } from '@/components/ui/card';
+import { useLanguage } from '@/i18n/LanguageContext';
 import type { UserProfile } from '@/types/user';
 import { toast } from 'sonner';
 
@@ -20,6 +21,9 @@ export function UserDetailsForm({
   onBack,
   isEditing = false,
 }: UserDetailsFormProps) {
+  const { t, direction } = useLanguage();
+  const BackArrow = direction === 'rtl' ? ArrowRight : ArrowLeft;
+  
   const [formData, setFormData] = useState({
     firstName: user?.firstName || '',
     lastName: user?.lastName || '',
@@ -135,7 +139,7 @@ export function UserDetailsForm({
     e.preventDefault();
     
     if (!formData.firstName.trim() || !formData.lastName.trim()) {
-      toast.error('יש למלא שם פרטי ושם משפחה');
+      toast.error(t('userForm.firstName') + ' / ' + t('userForm.lastName'));
       return;
     }
 
@@ -143,17 +147,17 @@ export function UserDetailsForm({
       ...formData,
       signature,
     });
-    toast.success(isEditing ? 'הפרטים עודכנו בהצלחה' : 'המשתמש נוצר בהצלחה');
+    toast.success(t('toast.userDeleted').replace(t('toast.userDeleted'), isEditing ? 'Updated' : 'Created'));
   };
 
   const fields = [
-    { key: 'firstName', label: 'שם פרטי', type: 'text', required: true },
-    { key: 'lastName', label: 'שם משפחה', type: 'text', required: true },
-    { key: 'idNumber', label: 'תעודת זהות', type: 'text' },
-    { key: 'phone', label: 'טלפון', type: 'tel' },
-    { key: 'email', label: 'אימייל', type: 'email' },
-    { key: 'address', label: 'כתובת', type: 'text' },
-    { key: 'city', label: 'עיר', type: 'text' },
+    { key: 'firstName', labelKey: 'userForm.firstName', type: 'text', required: true },
+    { key: 'lastName', labelKey: 'userForm.lastName', type: 'text', required: true },
+    { key: 'idNumber', labelKey: 'userForm.idNumber', type: 'text' },
+    { key: 'phone', labelKey: 'userForm.phone', type: 'tel' },
+    { key: 'email', labelKey: 'userForm.email', type: 'email' },
+    { key: 'address', labelKey: 'userForm.address', type: 'text' },
+    { key: 'city', labelKey: 'userForm.city', type: 'text' },
   ];
 
   return (
@@ -161,10 +165,10 @@ export function UserDetailsForm({
       <div className="max-w-md mx-auto space-y-6">
         <div className="flex items-center gap-4">
           <Button variant="ghost" size="icon" onClick={onBack}>
-            <ArrowRight className="w-5 h-5" />
+            <BackArrow className="w-5 h-5" />
           </Button>
           <h1 className="text-xl font-bold text-foreground">
-            {isEditing ? 'עריכת פרטים' : 'יצירת משתמש חדש'}
+            {isEditing ? t('userForm.editTitle') : t('userForm.createTitle')}
           </h1>
         </div>
 
@@ -172,15 +176,14 @@ export function UserDetailsForm({
           {fields.map((field) => (
             <div key={field.key} className="space-y-2">
               <Label htmlFor={field.key}>
-                {field.label}
-                {field.required && <span className="text-destructive mr-1">*</span>}
+                {t(field.labelKey)}
+                {field.required && <span className="text-destructive mx-1">*</span>}
               </Label>
               <Input
                 id={field.key}
                 type={field.type}
                 value={formData[field.key as keyof typeof formData]}
                 onChange={(e) => handleChange(field.key, e.target.value)}
-                className="text-right"
                 dir="auto"
               />
             </div>
@@ -188,7 +191,7 @@ export function UserDetailsForm({
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label>חתימה</Label>
+              <Label>{t('userForm.signature')}</Label>
               {signature && (
                 <Button
                   type="button"
@@ -196,8 +199,8 @@ export function UserDetailsForm({
                   size="sm"
                   onClick={clearSignature}
                 >
-                  <Trash2 className="w-4 h-4 ml-1" />
-                  נקה
+                  <Trash2 className="w-4 h-4 mx-1" />
+                  {t('signatureModal.clear')}
                 </Button>
               )}
             </div>
@@ -215,13 +218,13 @@ export function UserDetailsForm({
               />
             </Card>
             <p className="text-xs text-muted-foreground text-center">
-              צייר את החתימה שלך באזור למעלה
+              {t('signatureModal.draw')}
             </p>
           </div>
 
           <Button type="submit" className="w-full">
-            <Save className="w-4 h-4 ml-2" />
-            {isEditing ? 'שמור שינויים' : 'צור משתמש'}
+            <Save className="w-4 h-4 mx-2" />
+            {t('userForm.save')}
           </Button>
         </form>
       </div>

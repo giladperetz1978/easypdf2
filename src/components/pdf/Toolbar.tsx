@@ -22,6 +22,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Slider } from '@/components/ui/slider';
+import { useLanguage } from '@/i18n/LanguageContext';
 import type { Tool } from '@/types/pdf';
 
 interface ToolbarProps {
@@ -50,15 +51,6 @@ interface ToolbarProps {
   onNewFile?: () => void;
 }
 
-const tools: { id: Tool; icon: React.ReactNode; label: string }[] = [
-  { id: 'select', icon: <MousePointer2 className="w-4 h-4" />, label: 'בחירה' },
-  { id: 'text', icon: <Type className="w-4 h-4" />, label: 'טקסט' },
-  { id: 'markX', icon: <X className="w-4 h-4" />, label: 'סמן X' },
-  { id: 'markV', icon: <Check className="w-4 h-4" />, label: 'סמן V' },
-  { id: 'draw', icon: <Pencil className="w-4 h-4" />, label: 'ציור' },
-  { id: 'signature', icon: <PenTool className="w-4 h-4" />, label: 'חתימה' },
-];
-
 const markSizes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 export function Toolbar({
@@ -86,13 +78,24 @@ export function Toolbar({
   canRedo,
   onNewFile,
 }: ToolbarProps) {
+  const { t } = useLanguage();
+
+  const tools: { id: Tool; icon: React.ReactNode; labelKey: string }[] = [
+    { id: 'select', icon: <MousePointer2 className="w-4 h-4" />, labelKey: 'toolbar.select' },
+    { id: 'text', icon: <Type className="w-4 h-4" />, labelKey: 'toolbar.text' },
+    { id: 'markX', icon: <X className="w-4 h-4" />, labelKey: 'toolbar.markX' },
+    { id: 'markV', icon: <Check className="w-4 h-4" />, labelKey: 'toolbar.markV' },
+    { id: 'draw', icon: <Pencil className="w-4 h-4" />, labelKey: 'toolbar.draw' },
+    { id: 'signature', icon: <PenTool className="w-4 h-4" />, labelKey: 'toolbar.signature' },
+  ];
+
   return (
     <div className="fixed top-4 left-4 right-4 z-50 animate-fade-in overflow-x-auto">
       <div className="flex items-center gap-1 px-3 py-2 bg-toolbar border border-toolbar-border rounded-lg toolbar-shadow w-max min-w-full justify-center mx-auto">
         {/* New File Button */}
         {onNewFile && (
           <div className="flex items-center gap-1 border-l border-border pl-2 ml-2">
-            <ToolButton title="קובץ חדש" onClick={onNewFile}>
+            <ToolButton title={t('toolbar.newFile')} onClick={onNewFile}>
               <FilePlus className="w-4 h-4" />
             </ToolButton>
           </div>
@@ -104,7 +107,7 @@ export function Toolbar({
               key={tool.id}
               active={activeTool === tool.id}
               onClick={() => onToolChange(tool.id)}
-              title={tool.label}
+              title={t(tool.labelKey)}
             >
               {tool.icon}
             </ToolButton>
@@ -116,12 +119,12 @@ export function Toolbar({
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="ghost" size="sm" className="text-xs h-8">
-                גודל: {fontSize}
+                {t('toolbar.fontSize')}: {fontSize}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-48" align="center">
               <div className="space-y-2">
-                <p className="text-sm font-medium">גודל פונט</p>
+                <p className="text-sm font-medium">{t('toolbar.fontSizeLabel')}</p>
                 <Slider
                   value={[fontSize]}
                   onValueChange={([v]) => onFontSizeChange(v)}
@@ -139,12 +142,12 @@ export function Toolbar({
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="ghost" size="sm" className="text-xs h-8">
-                גודל: {markSize}
+                {t('toolbar.markSize')}: {markSize}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-56" align="center">
               <div className="space-y-2">
-                <p className="text-sm font-medium">גודל סמן</p>
+                <p className="text-sm font-medium">{t('toolbar.markSizeLabel')}</p>
                 <div className="grid grid-cols-5 gap-1">
                   {markSizes.map((size) => (
                     <button
@@ -170,12 +173,12 @@ export function Toolbar({
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="ghost" size="sm" className="text-xs h-8">
-                עובי: {strokeWidth}
+                {t('toolbar.strokeWidth')}: {strokeWidth}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-48" align="center">
               <div className="space-y-2">
-                <p className="text-sm font-medium">עובי קו</p>
+                <p className="text-sm font-medium">{t('toolbar.strokeWidthLabel')}</p>
                 <Slider
                   value={[strokeWidth]}
                   onValueChange={([v]) => onStrokeWidthChange(v)}
@@ -194,18 +197,18 @@ export function Toolbar({
             {hasSignature ? (
               <>
                 <Button variant="ghost" size="sm" className="text-xs h-8" onClick={onUseSignature}>
-                  השתמש בחתימה
+                  {t('toolbar.useSignature')}
                 </Button>
                 <Button variant="ghost" size="sm" className="text-xs h-8" onClick={onCreateSignature}>
-                  חתימה חדשה
+                  {t('toolbar.newSignature')}
                 </Button>
                 <Button variant="ghost" size="sm" className="text-xs h-8 text-destructive" onClick={onDeleteSignature}>
-                  מחק
+                  {t('toolbar.deleteSignature')}
                 </Button>
               </>
             ) : (
               <Button variant="ghost" size="sm" className="text-xs h-8" onClick={onCreateSignature}>
-                צור חתימה
+                {t('toolbar.createSignature')}
               </Button>
             )}
           </div>
@@ -213,23 +216,23 @@ export function Toolbar({
 
         {/* Zoom Controls */}
         <div className="flex items-center gap-1 border-r border-border pr-2 mr-2">
-          <ToolButton title="הקטן" onClick={onZoomOut}>
+          <ToolButton title={t('toolbar.zoomOut')} onClick={onZoomOut}>
             <ZoomOut className="w-4 h-4" />
           </ToolButton>
           <span className="text-xs text-muted-foreground min-w-[3rem] text-center">
             {Math.round(scale * 100)}%
           </span>
-          <ToolButton title="הגדל" onClick={onZoomIn}>
+          <ToolButton title={t('toolbar.zoomIn')} onClick={onZoomIn}>
             <ZoomIn className="w-4 h-4" />
           </ToolButton>
         </div>
 
         {/* Undo/Redo */}
         <div className="flex items-center gap-1 border-r border-border pr-2 mr-2">
-          <ToolButton title="בטל" onClick={onUndo} disabled={!canUndo}>
+          <ToolButton title={t('toolbar.undo')} onClick={onUndo} disabled={!canUndo}>
             <Undo2 className="w-4 h-4" />
           </ToolButton>
-          <ToolButton title="חזור" onClick={onRedo} disabled={!canRedo}>
+          <ToolButton title={t('toolbar.redo')} onClick={onRedo} disabled={!canRedo}>
             <Redo2 className="w-4 h-4" />
           </ToolButton>
         </div>
@@ -238,22 +241,22 @@ export function Toolbar({
         <div className="flex items-center gap-1 border-r border-border pr-2 mr-2">
           <Popover>
             <PopoverTrigger asChild>
-              <ToolButton title="הורדה">
+              <ToolButton title={t('toolbar.download')}>
                 <Download className="w-4 h-4" />
               </ToolButton>
             </PopoverTrigger>
             <PopoverContent className="w-40" align="center">
               <div className="flex flex-col gap-1">
                 <Button variant="ghost" size="sm" onClick={onDownloadPDF} className="justify-start">
-                  הורד כ-PDF
+                  {t('toolbar.downloadPDF')}
                 </Button>
                 <Button variant="ghost" size="sm" onClick={onDownloadImage} className="justify-start">
-                  הורד כתמונה
+                  {t('toolbar.downloadImage')}
                 </Button>
               </div>
             </PopoverContent>
           </Popover>
-          <ToolButton title="נקה הכל" onClick={onClearAll}>
+          <ToolButton title={t('toolbar.clearAll')} onClick={onClearAll}>
             <Trash2 className="w-4 h-4" />
           </ToolButton>
         </div>
