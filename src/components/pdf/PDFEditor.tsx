@@ -8,19 +8,22 @@ import { SplashScreen } from './SplashScreen';
 import { UserSelectionScreen } from '@/components/user/UserSelectionScreen';
 import { UserDetailsForm } from '@/components/user/UserDetailsForm';
 import { AutoFillDialog } from '@/components/user/AutoFillDialog';
+import { LanguageSelectionScreen } from '@/components/LanguageSelectionScreen';
 import { useAnnotations } from '@/hooks/useAnnotations';
 import { useToolSettings } from '@/hooks/useToolSettings';
 import { useSavedSignature } from '@/hooks/useSavedSignature';
 import { useUsers } from '@/hooks/useUsers';
 import { useAIFieldDetection } from '@/hooks/useAIFieldDetection';
+import { useLanguage } from '@/i18n/LanguageContext';
 import { jsPDF } from 'jspdf';
 import * as pdfjsLib from 'pdfjs-dist';
 import { toast } from 'sonner';
 import type { UserProfile } from '@/types/user';
 
-type Screen = 'splash' | 'user-selection' | 'user-form' | 'file-upload' | 'editor';
+type Screen = 'splash' | 'language' | 'user-selection' | 'user-form' | 'file-upload' | 'editor';
 
 export function PDFEditor() {
+  const { isLanguageSelected, t } = useLanguage();
   const [screen, setScreen] = useState<Screen>('splash');
   const [selectedUser, setSelectedUser] = useState<UserProfile | null>(null);
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
@@ -43,8 +46,13 @@ export function PDFEditor() {
   const pdfDocRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
 
   const handleSplashComplete = useCallback(() => {
-    setScreen('user-selection');
-  }, []);
+    // After splash, check if language is selected
+    if (isLanguageSelected) {
+      setScreen('user-selection');
+    } else {
+      setScreen('language');
+    }
+  }, [isLanguageSelected]);
 
   const handleSelectUser = useCallback((user: UserProfile) => {
     setIsGuest(false);
@@ -509,6 +517,10 @@ export function PDFEditor() {
   // Render based on current screen
   if (screen === 'splash') {
     return <SplashScreen onComplete={handleSplashComplete} duration={2500} />;
+  }
+
+  if (screen === 'language' || !isLanguageSelected) {
+    return <LanguageSelectionScreen />;
   }
 
   if (screen === 'user-selection') {

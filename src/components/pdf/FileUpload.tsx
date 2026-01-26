@@ -1,7 +1,8 @@
 import React, { useCallback, useRef } from 'react';
-import { Upload, FileText, ArrowRight } from 'lucide-react';
+import { Upload, FileText, ArrowRight, ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 interface FileUploadProps {
   onFileSelect: (file: File) => void;
@@ -10,6 +11,8 @@ interface FileUploadProps {
 
 export function FileUpload({ onFileSelect, onBack }: FileUploadProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const { t, direction } = useLanguage();
+  const BackArrow = direction === 'rtl' ? ArrowRight : ArrowLeft;
 
   const handleDrop = useCallback(
     (e: React.DragEvent) => {
@@ -49,9 +52,9 @@ export function FileUpload({ onFileSelect, onBack }: FileUploadProps) {
       onDragOver={handleDragOver}
     >
       {onBack && (
-        <div className="fixed top-4 right-4 z-10">
+        <div className={cn("fixed top-4 z-10", direction === 'rtl' ? 'right-4' : 'left-4')}>
           <Button variant="ghost" size="icon" onClick={onBack}>
-            <ArrowRight className="w-5 h-5" />
+            <BackArrow className="w-5 h-5" />
           </Button>
         </div>
       )}
@@ -81,10 +84,10 @@ export function FileUpload({ onFileSelect, onBack }: FileUploadProps) {
           </div>
           <div className="text-center">
             <p className="text-lg font-medium text-foreground">
-              לחץ או גרור קובץ PDF
+              {t('fileUpload.dragAndDrop')}
             </p>
             <p className="text-sm text-muted-foreground mt-1">
-              קבצי PDF בלבד
+              PDF
             </p>
           </div>
         </div>
@@ -103,8 +106,8 @@ export function FileUpload({ onFileSelect, onBack }: FileUploadProps) {
           size="lg"
           variant="default"
         >
-          <Upload className="w-5 h-5 ml-2" />
-          בחר קובץ PDF
+          <Upload className="w-5 h-5 mx-2" />
+          {t('fileUpload.selectFile')}
         </Button>
       </div>
     </div>

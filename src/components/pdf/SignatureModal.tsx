@@ -8,6 +8,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@/components/ui/dialog';
+import { useLanguage } from '@/i18n/LanguageContext';
 
 interface SignatureModalProps {
   isOpen: boolean;
@@ -19,6 +20,7 @@ export function SignatureModal({ isOpen, onClose, onSave }: SignatureModalProps)
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const [hasDrawn, setHasDrawn] = useState(false);
+  const { t } = useLanguage();
 
   useEffect(() => {
     if (isOpen && canvasRef.current) {
@@ -135,7 +137,7 @@ export function SignatureModal({ isOpen, onClose, onSave }: SignatureModalProps)
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>צור חתימה</DialogTitle>
+          <DialogTitle>{t('signatureModal.title')}</DialogTitle>
         </DialogHeader>
         
         <div className="flex flex-col items-center gap-4">
@@ -156,16 +158,16 @@ export function SignatureModal({ isOpen, onClose, onSave }: SignatureModalProps)
             />
           </div>
           <p className="text-sm text-muted-foreground">
-            חתום עם העכבר בשטח הלבן
+            {t('signatureModal.draw')}
           </p>
         </div>
 
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={handleClear}>
-            נקה
+            {t('signatureModal.clear')}
           </Button>
           <Button onClick={handleSave} disabled={!hasDrawn}>
-            שמור חתימה
+            {t('signatureModal.save')}
           </Button>
         </DialogFooter>
       </DialogContent>
