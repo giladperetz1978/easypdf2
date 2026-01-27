@@ -45,6 +45,11 @@ export const translations: Record<Language, Record<string, string>> = {
     'userForm.changeSignature': 'שנה חתימה',
     'userForm.save': 'שמור',
     'userForm.back': 'חזרה',
+    'userForm.customFields': 'שדות מותאמים אישית',
+    'userForm.addField': 'הוסף שדה',
+    'userForm.noCustomFields': 'לחץ על "הוסף שדה" כדי להוסיף שדות מותאמים אישית',
+    'userForm.fieldName': 'שם השדה',
+    'userForm.fieldValue': 'ערך השדה',
     
     // File Upload
     'fileUpload.title': 'טעינת PDF',
@@ -93,6 +98,8 @@ export const translations: Record<Language, Record<string, string>> = {
     
     // Toast Messages
     'toast.userDeleted': 'המשתמש נמחק',
+    'toast.userCreated': 'המשתמש נוצר בהצלחה',
+    'toast.userUpdated': 'המשתמש עודכן בהצלחה',
     'toast.signatureSaved': 'החתימה נשמרה',
     'toast.fieldsDetected': 'זוהו {count} שדות והפרטים מולאו אוטומטית',
     'toast.noFieldsDetected': 'לא זוהו שדות - הפרטים הוצבו במיקום ברירת מחדל',
@@ -138,6 +145,11 @@ export const translations: Record<Language, Record<string, string>> = {
     'userForm.changeSignature': 'Change Signature',
     'userForm.save': 'Save',
     'userForm.back': 'Back',
+    'userForm.customFields': 'Custom Fields',
+    'userForm.addField': 'Add Field',
+    'userForm.noCustomFields': 'Click "Add Field" to add custom fields',
+    'userForm.fieldName': 'Field Name',
+    'userForm.fieldValue': 'Field Value',
     
     // File Upload
     'fileUpload.title': 'Load PDF',
@@ -186,6 +198,8 @@ export const translations: Record<Language, Record<string, string>> = {
     
     // Toast Messages
     'toast.userDeleted': 'User deleted',
+    'toast.userCreated': 'User created successfully',
+    'toast.userUpdated': 'User updated successfully',
     'toast.signatureSaved': 'Signature saved',
     'toast.fieldsDetected': '{count} fields detected and auto-filled',
     'toast.noFieldsDetected': 'No fields detected - details placed at default position',
@@ -231,6 +245,11 @@ export const translations: Record<Language, Record<string, string>> = {
     'userForm.changeSignature': 'Изменить подпись',
     'userForm.save': 'Сохранить',
     'userForm.back': 'Назад',
+    'userForm.customFields': 'Пользовательские поля',
+    'userForm.addField': 'Добавить поле',
+    'userForm.noCustomFields': 'Нажмите "Добавить поле" для добавления пользовательских полей',
+    'userForm.fieldName': 'Название поля',
+    'userForm.fieldValue': 'Значение поля',
     
     // File Upload
     'fileUpload.title': 'Загрузить PDF',
@@ -279,6 +298,8 @@ export const translations: Record<Language, Record<string, string>> = {
     
     // Toast Messages
     'toast.userDeleted': 'Пользователь удалён',
+    'toast.userCreated': 'Пользователь создан успешно',
+    'toast.userUpdated': 'Пользователь обновлён успешно',
     'toast.signatureSaved': 'Подпись сохранена',
     'toast.fieldsDetected': 'Обнаружено {count} полей и заполнено автоматически',
     'toast.noFieldsDetected': 'Поля не обнаружены - данные размещены в позиции по умолчанию',
@@ -324,6 +345,11 @@ export const translations: Record<Language, Record<string, string>> = {
     'userForm.changeSignature': 'Modifier la signature',
     'userForm.save': 'Enregistrer',
     'userForm.back': 'Retour',
+    'userForm.customFields': 'Champs personnalisés',
+    'userForm.addField': 'Ajouter un champ',
+    'userForm.noCustomFields': 'Cliquez sur "Ajouter un champ" pour ajouter des champs personnalisés',
+    'userForm.fieldName': 'Nom du champ',
+    'userForm.fieldValue': 'Valeur du champ',
     
     // File Upload
     'fileUpload.title': 'Charger un PDF',
@@ -372,6 +398,8 @@ export const translations: Record<Language, Record<string, string>> = {
     
     // Toast Messages
     'toast.userDeleted': 'Utilisateur supprimé',
+    'toast.userCreated': 'Utilisateur créé avec succès',
+    'toast.userUpdated': 'Utilisateur mis à jour avec succès',
     'toast.signatureSaved': 'Signature enregistrée',
     'toast.fieldsDetected': '{count} champs détectés et remplis automatiquement',
     'toast.noFieldsDetected': 'Aucun champ détecté - informations placées à la position par défaut',
@@ -417,6 +445,11 @@ export const translations: Record<Language, Record<string, string>> = {
     'userForm.changeSignature': '更改签名',
     'userForm.save': '保存',
     'userForm.back': '返回',
+    'userForm.customFields': '自定义字段',
+    'userForm.addField': '添加字段',
+    'userForm.noCustomFields': '点击"添加字段"来添加自定义字段',
+    'userForm.fieldName': '字段名称',
+    'userForm.fieldValue': '字段值',
     
     // File Upload
     'fileUpload.title': '加载PDF',
@@ -465,6 +498,8 @@ export const translations: Record<Language, Record<string, string>> = {
     
     // Toast Messages
     'toast.userDeleted': '用户已删除',
+    'toast.userCreated': '用户创建成功',
+    'toast.userUpdated': '用户更新成功',
     'toast.signatureSaved': '签名已保存',
     'toast.fieldsDetected': '检测到{count}个字段并已自动填充',
     'toast.noFieldsDetected': '未检测到字段 - 信息已放置在默认位置',

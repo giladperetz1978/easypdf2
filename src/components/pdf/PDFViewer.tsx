@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
 import { cn } from '@/lib/utils';
 import type { Annotation } from '@/types/pdf';
+import type { UserProfile } from '@/types/user';
 import { AnnotationLayer } from './AnnotationLayer';
 
 // Use the worker from node_modules via URL import
@@ -33,6 +34,7 @@ interface PDFViewerProps {
   };
   onPlaceSignature: (x: number, y: number) => void;
   onScaleChange: (scale: number) => void;
+  currentUser: UserProfile | null;
 }
 
 export function PDFViewer({
@@ -52,6 +54,7 @@ export function PDFViewer({
   toolSettings,
   onPlaceSignature,
   onScaleChange,
+  currentUser,
 }: PDFViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -343,6 +346,7 @@ export function PDFViewer({
             currentPage={currentPage}
             onAnnotationAdd={onAnnotationAdd}
             scale={scale}
+            currentUser={currentUser}
           />
         </div>
       </div>

@@ -120,13 +120,9 @@ export function PDFEditor() {
       console.error('Error loading PDF:', err);
     }
     
-    // Show auto-fill dialog only for registered users, not guests
-    if (!isGuest && selectedUser) {
-      setShowAutoFillDialog(true);
-    } else {
-      setScreen('editor');
-    }
-  }, [isGuest, selectedUser]);
+    // Go directly to editor (auto-fill removed)
+    setScreen('editor');
+  }, []);
 
   const handleAutoFillConfirm = useCallback(async () => {
     if (!selectedUser || !pdfDocRef.current) {
@@ -621,6 +617,7 @@ export function PDFEditor() {
         activeTool={activeTool}
         toolSettings={settings}
         onPlaceSignature={handlePlaceSignature}
+        currentUser={selectedUser}
       />
 
       <SignatureModal

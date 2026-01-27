@@ -1,3 +1,9 @@
+export interface CustomField {
+  id: string;
+  label: string;
+  value: string;
+}
+
 export interface UserProfile {
   id: string;
   firstName: string;
@@ -8,6 +14,7 @@ export interface UserProfile {
   address: string;
   city: string;
   signature: string | null;
+  customFields: CustomField[];
   createdAt: number;
 }
 

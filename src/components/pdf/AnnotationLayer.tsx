@@ -2,7 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { X, Trash2, GripVertical } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Annotation, TextAnnotation, MarkAnnotation, DrawAnnotation, SignatureAnnotation } from '@/types/pdf';
-
+import type { UserProfile } from '@/types/user';
+import { TextAutocomplete } from './TextAutocomplete';
 interface AnnotationLayerProps {
   annotations: Annotation[];
   selectedId: string | null;
@@ -21,6 +22,7 @@ interface AnnotationLayerProps {
   currentPage: number;
   onAnnotationAdd: (annotation: Annotation) => void;
   scale: number;
+  currentUser: UserProfile | null;
 }
 
 export function AnnotationLayer({
@@ -35,6 +37,7 @@ export function AnnotationLayer({
   currentPage,
   onAnnotationAdd,
   scale,
+  currentUser,
 }: AnnotationLayerProps) {
   const [isDrawing, setIsDrawing] = useState(false);
   const [drawPath, setDrawPath] = useState<{ x: number; y: number }[]>([]);
@@ -146,6 +149,7 @@ export function AnnotationLayer({
           onRemove={onRemove}
           activeTool={activeTool}
           scale={scale}
+          currentUser={currentUser}
         />
       ))}
     </div>
@@ -160,6 +164,7 @@ interface AnnotationItemProps {
   onRemove: (id: string) => void;
   activeTool: string;
   scale: number;
+  currentUser: UserProfile | null;
 }
 
 function AnnotationItem({
@@ -170,6 +175,7 @@ function AnnotationItem({
   onRemove,
   activeTool,
   scale,
+  currentUser,
 }: AnnotationItemProps) {
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
@@ -243,6 +249,7 @@ function AnnotationItem({
         onUpdate={onUpdate}
         onRemove={onRemove}
         scale={scale}
+        currentUser={currentUser}
       />
     );
   }
@@ -293,6 +300,7 @@ function TextAnnotationItem({
   onUpdate,
   onRemove,
   scale,
+  currentUser,
 }: {
   annotation: TextAnnotation;
   isSelected: boolean;
@@ -300,35 +308,8 @@ function TextAnnotationItem({
   onUpdate: (id: string, updates: Record<string, unknown>) => void;
   onRemove: (id: string) => void;
   scale: number;
+  currentUser: UserProfile | null;
 }) {
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const measureRef = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => {
-    if (isSelected && annotation.content === '' && textareaRef.current) {
-      textareaRef.current.focus();
-    }
-  }, [isSelected, annotation.content]);
-
-  // Auto-resize textarea based on content
-  useEffect(() => {
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = textareaRef.current.scrollHeight + 'px';
-    }
-  }, [annotation.content, annotation.fontSize, scale]);
-
-  // Calculate width based on longest line
-  const getTextWidth = () => {
-    const lines = annotation.content.split('\n');
-    const longestLine = lines.reduce((a, b) => a.length > b.length ? a : b, '');
-    // Approximate width: characters * fontSize * 0.6 (average character width ratio)
-    const minWidth = 100;
-    const charWidth = annotation.fontSize * scale * 0.6;
-    const calculatedWidth = Math.max(longestLine.length * charWidth, minWidth);
-    return calculatedWidth;
-  };
-
   return (
     <div
       className={cn(
@@ -339,21 +320,14 @@ function TextAnnotationItem({
       onMouseDown={onPointerDown}
       onTouchStart={onPointerDown}
     >
-      <textarea
-        ref={textareaRef}
+      <TextAutocomplete
         value={annotation.content}
-        onChange={(e) => onUpdate(annotation.id, { content: e.target.value })}
-        className="bg-transparent border-none outline-none resize-none overflow-hidden"
-        style={{
-          fontSize: annotation.fontSize * scale,
-          color: annotation.color,
-          direction: 'rtl',
-          width: getTextWidth(),
-          minWidth: '100px',
-          lineHeight: 1.2,
-        }}
-        placeholder="Type here..."
-        rows={1}
+        onChange={(value) => onUpdate(annotation.id, { content: value })}
+        user={currentUser}
+        fontSize={annotation.fontSize}
+        color={annotation.color}
+        scale={scale}
+        isSelected={isSelected}
       />
       {isSelected && (
         <button
