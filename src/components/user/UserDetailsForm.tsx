@@ -54,9 +54,8 @@ export function UserDetailsForm({
     canvas.style.width = `${rect.width}px`;
     canvas.style.height = `${rect.height}px`;
 
-    // Clear and set background
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, rect.width, rect.height);
+    // Clear canvas with transparent background
+    ctx.clearRect(0, 0, rect.width, rect.height);
 
     // If there's an existing signature, draw it
     if (signature) {
@@ -152,8 +151,8 @@ export function UserDetailsForm({
     if (!ctx || !canvas) return;
 
     const rect = canvas.getBoundingClientRect();
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, rect.width, rect.height);
+    // Clear with transparent background
+    ctx.clearRect(0, 0, rect.width, rect.height);
     setSignature(null);
   };
 
