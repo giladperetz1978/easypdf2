@@ -1,11 +1,11 @@
 import { useState, useRef, useEffect } from 'react';
-import { ArrowRight, ArrowLeft, Save, Trash2 } from 'lucide-react';
+import { ArrowRight, ArrowLeft, Save, Trash2, Plus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card } from '@/components/ui/card';
 import { useLanguage } from '@/i18n/LanguageContext';
-import type { UserProfile } from '@/types/user';
+import type { UserProfile, CustomField } from '@/types/user';
 import { toast } from 'sonner';
 
 interface UserDetailsFormProps {
@@ -33,6 +33,7 @@ export function UserDetailsForm({
     address: user?.address || '',
     city: user?.city || '',
   });
+  const [customFields, setCustomFields] = useState<CustomField[]>(user?.customFields || []);
   const [signature, setSignature] = useState<string | null>(user?.signature || null);
   const [isDrawing, setIsDrawing] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -69,6 +70,27 @@ export function UserDetailsForm({
 
   const handleChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
+  };
+
+  const handleAddCustomField = () => {
+    const newField: CustomField = {
+      id: crypto.randomUUID(),
+      label: '',
+      value: '',
+    };
+    setCustomFields(prev => [...prev, newField]);
+  };
+
+  const handleUpdateCustomField = (id: string, key: 'label' | 'value', value: string) => {
+    setCustomFields(prev => 
+      prev.map(field => 
+        field.id === id ? { ...field, [key]: value } : field
+      )
+    );
+  };
+
+  const handleRemoveCustomField = (id: string) => {
+    setCustomFields(prev => prev.filter(field => field.id !== id));
   };
 
   const getCanvasCoords = (e: React.MouseEvent | React.TouchEvent) => {
@@ -143,11 +165,17 @@ export function UserDetailsForm({
       return;
     }
 
+    // Filter out empty custom fields
+    const validCustomFields = customFields.filter(
+      field => field.label.trim() && field.value.trim()
+    );
+
     onSave({
       ...formData,
+      customFields: validCustomFields,
       signature,
     });
-    toast.success(t('toast.userDeleted').replace(t('toast.userDeleted'), isEditing ? 'Updated' : 'Created'));
+    toast.success(isEditing ? t('toast.userUpdated') : t('toast.userCreated'));
   };
 
   const fields = [
@@ -188,6 +216,59 @@ export function UserDetailsForm({
               />
             </div>
           ))}
+
+          {/* Custom Fields Section */}
+          <div className="space-y-3 pt-4 border-t">
+            <div className="flex items-center justify-between">
+              <Label className="text-base font-semibold">{t('userForm.customFields')}</Label>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleAddCustomField}
+                className="gap-1"
+              >
+                <Plus className="w-4 h-4" />
+                {t('userForm.addField')}
+              </Button>
+            </div>
+            
+            {customFields.length === 0 && (
+              <p className="text-sm text-muted-foreground text-center py-2">
+                {t('userForm.noCustomFields')}
+              </p>
+            )}
+
+            {customFields.map((field) => (
+              <div key={field.id} className="flex gap-2 items-start">
+                <div className="flex-1 space-y-1">
+                  <Input
+                    placeholder={t('userForm.fieldName')}
+                    value={field.label}
+                    onChange={(e) => handleUpdateCustomField(field.id, 'label', e.target.value)}
+                    dir="auto"
+                    className="text-sm"
+                  />
+                  <Input
+                    placeholder={t('userForm.fieldValue')}
+                    value={field.value}
+                    onChange={(e) => handleUpdateCustomField(field.id, 'value', e.target.value)}
+                    dir="auto"
+                    className="text-sm"
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => handleRemoveCustomField(field.id)}
+                  className="shrink-0 text-destructive hover:text-destructive"
+                >
+                  <X className="w-4 h-4" />
+                </Button>
+              </div>
+            ))}
+          </div>
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
