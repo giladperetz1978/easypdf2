@@ -38,8 +38,8 @@ export function SignatureModal({ isOpen, onClose, onSave }: SignatureModalProps)
       canvas.style.height = `${displayHeight}px`;
       
       ctx.scale(dpr, dpr);
-      ctx.fillStyle = 'white';
-      ctx.fillRect(0, 0, displayWidth, displayHeight);
+      // Clear canvas with transparent background (not white)
+      ctx.clearRect(0, 0, displayWidth, displayHeight);
       setHasDrawn(false);
     }
   }, [isOpen]);
@@ -114,10 +114,9 @@ export function SignatureModal({ isOpen, onClose, onSave }: SignatureModalProps)
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d')!;
     
-    // Reset transform and clear
+    // Reset transform and clear with transparency
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = 'white';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
     
     // Restore scale for HiDPI
     const dpr = window.devicePixelRatio || 1;
