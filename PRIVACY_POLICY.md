@@ -53,7 +53,7 @@ This Privacy Policy may be updated from time to time.
 Any changes will be reflected in this document with an updated revision date.
 10. Contact
 If you have questions about this Privacy Policy, you may contact the developer at:
-Email: support.easypdf@gmail.com
+Email: giladp6000pro@gmail.com
 GitHub: https://github.com/giladperetz1978/easy-pdf-fill-and-sign
 Summary
 ✅ No data collection
