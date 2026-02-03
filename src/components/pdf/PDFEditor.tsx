@@ -378,15 +378,11 @@ export function PDFEditor() {
       return;
     }
     
-    console.log('[Download PDF] Starting...');
     toast.info('מכין PDF להורדה...');
     
     try {
-      // Preload signature images first
       await preloadSignatureImages();
-      console.log('[Download PDF] Signatures preloaded');
       
-      // Load the original PDF
       const arrayBuffer = await file.arrayBuffer();
       const pdfDoc = await pdfjsLib.getDocument({
         data: arrayBuffer,
@@ -396,9 +392,7 @@ export function PDFEditor() {
         useSystemFonts: true,
         disableFontFace: true,
       }).promise;
-      console.log('[Download PDF] PDF loaded, pages:', pdfDoc.numPages);
       
-      // Create jsPDF document
       const firstPage = await pdfDoc.getPage(1);
       const firstViewport = firstPage.getViewport({ scale: 2 });
       
@@ -408,7 +402,6 @@ export function PDFEditor() {
         format: [firstViewport.width, firstViewport.height],
       });
       
-      // Render each page
       for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
         if (pageNum > 1) {
           const page = await pdfDoc.getPage(pageNum);
@@ -419,158 +412,54 @@ export function PDFEditor() {
         const page = await pdfDoc.getPage(pageNum);
         const viewport = page.getViewport({ scale: 2 });
         
-        // Create canvas for this page
         const canvas = document.createElement('canvas');
         canvas.width = viewport.width;
         canvas.height = viewport.height;
         const ctx = canvas.getContext('2d')!;
         
-        // Render PDF page
         await page.render({
           canvasContext: ctx,
           viewport: viewport,
         }).promise;
         
-        // Render annotations for this page
         const pageAnnotations = annotations.filter(a => a.pageIndex === pageNum);
         renderAnnotationsToCanvas(ctx, pageAnnotations, 2);
         
-        // Add to PDF
         const imgData = canvas.toDataURL('image/jpeg', 0.95);
         pdf.addImage(imgData, 'JPEG', 0, 0, viewport.width, viewport.height);
       }
-      console.log('[Download PDF] PDF generated');
       
-      // Generate PDF blob
       const pdfBlob = pdf.output('blob');
       const fileName = 'document.pdf';
-      console.log('[Download PDF] Blob created, size:', pdfBlob.size, 'bytes');
       
-      // Convert blob to base64 data URL for Android WebView compatibility
-      const blobToDataUrl = (blob: Blob): Promise<string> => {
-        return new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onloadend = () => resolve(reader.result as string);
-          reader.onerror = reject;
-          reader.readAsDataURL(blob);
-        });
-      };
-      
-      // Method 1: Try File System Access API (Save As dialog) - best for desktop browsers
-      if ('showSaveFilePicker' in window) {
-        console.log('[Download PDF] Trying showSaveFilePicker...');
-        try {
-          const handle = await (window as any).showSaveFilePicker({
-            suggestedName: fileName,
-            types: [{
-              description: 'PDF Document',
-              accept: { 'application/pdf': ['.pdf'] },
-            }],
-          });
-          const writable = await handle.createWritable();
-          await writable.write(pdfBlob);
-          await writable.close();
-          console.log('[Download PDF] showSaveFilePicker SUCCESS');
-          toast.success('PDF נשמר בהצלחה');
-          return;
-        } catch (saveError: any) {
-          console.log('[Download PDF] showSaveFilePicker failed:', saveError.name, saveError.message);
-          if (saveError.name === 'AbortError') {
-            return; // User cancelled
-          }
-        }
-      }
-      
-      // Method 2: Try Share API for mobile (especially Android apps)
-      if (navigator.share) {
-        console.log('[Download PDF] Trying navigator.share...');
+      // Try Share API first (best for mobile/Android)
+      if (navigator.share && navigator.canShare) {
         try {
           const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
-          const canShareFiles = navigator.canShare && navigator.canShare({ files: [pdfFile] });
-          console.log('[Download PDF] canShare files:', canShareFiles);
-          
-          if (canShareFiles) {
-            await navigator.share({
-              files: [pdfFile],
-              title: fileName,
-            });
-            console.log('[Download PDF] navigator.share SUCCESS');
+          if (navigator.canShare({ files: [pdfFile] })) {
+            await navigator.share({ files: [pdfFile], title: fileName });
             toast.success('PDF שותף בהצלחה');
             return;
           }
-        } catch (shareError: any) {
-          console.log('[Download PDF] navigator.share failed:', shareError.name, shareError.message);
-          if (shareError.name === 'AbortError') {
-            return;
-          }
+        } catch (e) {
+          // Continue to fallback
         }
       }
       
-      // Method 3: Try opening data URL in new window/tab (works in some WebViews)
-      console.log('[Download PDF] Trying data URL in new window...');
-      try {
-        const dataUrl = await blobToDataUrl(pdfBlob);
-        console.log('[Download PDF] Data URL created, length:', dataUrl.length);
-        
-        // Try to open in new window - might trigger download or show PDF viewer
-        const newWindow = window.open('', '_blank');
-        if (newWindow) {
-          newWindow.location.href = dataUrl;
-          console.log('[Download PDF] Opened in new window');
-          toast.success('PDF הוכן בהצלחה');
-          return;
-        }
-      } catch (dataUrlError) {
-        console.log('[Download PDF] Data URL method failed:', dataUrlError);
-      }
-      
-      // Method 4: Create download link with data URL (more compatible with WebViews)
-      console.log('[Download PDF] Trying download link with data URL...');
-      try {
-        const dataUrl = await blobToDataUrl(pdfBlob);
-        const link = document.createElement('a');
-        link.href = dataUrl;
-        link.download = fileName;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.style.display = 'none';
-        document.body.appendChild(link);
-        
-        // Use setTimeout to ensure DOM is ready
-        setTimeout(() => {
-          link.click();
-          console.log('[Download PDF] Download link clicked (data URL)');
-          setTimeout(() => {
-            document.body.removeChild(link);
-          }, 2000);
-        }, 100);
-        
-        toast.success('PDF הוכן בהצלחה');
-        return;
-      } catch (linkError) {
-        console.log('[Download PDF] Data URL link method failed:', linkError);
-      }
-      
-      // Method 5: Final fallback - blob URL download
-      console.log('[Download PDF] Final fallback: blob URL download...');
+      // Fallback: blob URL download
       const url = URL.createObjectURL(pdfBlob);
       const link = document.createElement('a');
       link.href = url;
       link.download = fileName;
-      link.style.display = 'none';
       document.body.appendChild(link);
       link.click();
-      console.log('[Download PDF] Blob URL link clicked');
-      
-      setTimeout(() => {
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
-      }, 2000);
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
       
       toast.success('PDF הוכן בהצלחה');
       
     } catch (err) {
-      console.error('[Download PDF] CRITICAL ERROR:', err);
+      console.error('Download PDF error:', err);
       toast.error('שגיאה ביצירת PDF');
     }
   }, [file, annotations, preloadSignatureImages, renderAnnotationsToCanvas]);
@@ -581,15 +470,11 @@ export function PDFEditor() {
       return;
     }
     
-    console.log('[Download Image] Starting...');
     toast.info('מכין תמונה להורדה...');
     
     try {
-      // Preload signature images first
       await preloadSignatureImages();
-      console.log('[Download Image] Signatures preloaded');
       
-      // Load the original PDF
       const arrayBuffer = await file.arrayBuffer();
       const pdfDoc = await pdfjsLib.getDocument({
         data: arrayBuffer,
@@ -599,160 +484,56 @@ export function PDFEditor() {
         useSystemFonts: true,
         disableFontFace: true,
       }).promise;
-      console.log('[Download Image] PDF loaded');
       
-      // Render current page
       const page = await pdfDoc.getPage(currentPage);
       const viewport = page.getViewport({ scale: 2 });
       
-      // Create canvas
       const canvas = document.createElement('canvas');
       canvas.width = viewport.width;
       canvas.height = viewport.height;
       const ctx = canvas.getContext('2d')!;
       
-      // Render PDF page
       await page.render({
         canvasContext: ctx,
         viewport: viewport,
       }).promise;
-      console.log('[Download Image] Page rendered');
       
-      // Render annotations for this page
       const pageAnnotations = annotations.filter(a => a.pageIndex === currentPage);
       renderAnnotationsToCanvas(ctx, pageAnnotations, 2);
-      console.log('[Download Image] Annotations rendered');
       
-      // Generate image blob
       const imageBlob = await new Promise<Blob>((resolve) => {
         canvas.toBlob((blob) => resolve(blob!), 'image/png');
       });
       const fileName = `document-page-${currentPage}.png`;
-      console.log('[Download Image] Blob created, size:', imageBlob.size, 'bytes');
       
-      // Convert blob to base64 data URL for Android WebView compatibility
-      const blobToDataUrl = (blob: Blob): Promise<string> => {
-        return new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onloadend = () => resolve(reader.result as string);
-          reader.onerror = reject;
-          reader.readAsDataURL(blob);
-        });
-      };
-      
-      // Method 1: Try File System Access API (Save As dialog) - best for desktop browsers
-      if ('showSaveFilePicker' in window) {
-        console.log('[Download Image] Trying showSaveFilePicker...');
-        try {
-          const handle = await (window as any).showSaveFilePicker({
-            suggestedName: fileName,
-            types: [{
-              description: 'PNG Image',
-              accept: { 'image/png': ['.png'] },
-            }],
-          });
-          const writable = await handle.createWritable();
-          await writable.write(imageBlob);
-          await writable.close();
-          console.log('[Download Image] showSaveFilePicker SUCCESS');
-          toast.success('תמונה נשמרה בהצלחה');
-          return;
-        } catch (saveError: any) {
-          console.log('[Download Image] showSaveFilePicker failed:', saveError.name, saveError.message);
-          if (saveError.name === 'AbortError') {
-            return;
-          }
-        }
-      }
-      
-      // Method 2: Try Share API for mobile (especially Android apps)
-      if (navigator.share) {
-        console.log('[Download Image] Trying navigator.share...');
+      // Try Share API first (best for mobile/Android)
+      if (navigator.share && navigator.canShare) {
         try {
           const imageFile = new File([imageBlob], fileName, { type: 'image/png' });
-          const canShareFiles = navigator.canShare && navigator.canShare({ files: [imageFile] });
-          console.log('[Download Image] canShare files:', canShareFiles);
-          
-          if (canShareFiles) {
-            await navigator.share({
-              files: [imageFile],
-              title: fileName,
-            });
-            console.log('[Download Image] navigator.share SUCCESS');
+          if (navigator.canShare({ files: [imageFile] })) {
+            await navigator.share({ files: [imageFile], title: fileName });
             toast.success('תמונה שותפה בהצלחה');
             return;
           }
-        } catch (shareError: any) {
-          console.log('[Download Image] navigator.share failed:', shareError.name, shareError.message);
-          if (shareError.name === 'AbortError') {
-            return;
-          }
+        } catch (e) {
+          // Continue to fallback
         }
       }
       
-      // Method 3: Try opening data URL in new window/tab (works in some WebViews)
-      console.log('[Download Image] Trying data URL in new window...');
-      try {
-        const dataUrl = await blobToDataUrl(imageBlob);
-        console.log('[Download Image] Data URL created, length:', dataUrl.length);
-        
-        const newWindow = window.open('', '_blank');
-        if (newWindow) {
-          newWindow.location.href = dataUrl;
-          console.log('[Download Image] Opened in new window');
-          toast.success('תמונה הוכנה בהצלחה');
-          return;
-        }
-      } catch (dataUrlError) {
-        console.log('[Download Image] Data URL method failed:', dataUrlError);
-      }
-      
-      // Method 4: Create download link with data URL (more compatible with WebViews)
-      console.log('[Download Image] Trying download link with data URL...');
-      try {
-        const dataUrl = await blobToDataUrl(imageBlob);
-        const link = document.createElement('a');
-        link.href = dataUrl;
-        link.download = fileName;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.style.display = 'none';
-        document.body.appendChild(link);
-        
-        setTimeout(() => {
-          link.click();
-          console.log('[Download Image] Download link clicked (data URL)');
-          setTimeout(() => {
-            document.body.removeChild(link);
-          }, 2000);
-        }, 100);
-        
-        toast.success('תמונה הוכנה בהצלחה');
-        return;
-      } catch (linkError) {
-        console.log('[Download Image] Data URL link method failed:', linkError);
-      }
-      
-      // Method 5: Final fallback - blob URL download
-      console.log('[Download Image] Final fallback: blob URL download...');
+      // Fallback: blob URL download
       const url = URL.createObjectURL(imageBlob);
       const link = document.createElement('a');
       link.href = url;
       link.download = fileName;
-      link.style.display = 'none';
       document.body.appendChild(link);
       link.click();
-      console.log('[Download Image] Blob URL link clicked');
-      
-      setTimeout(() => {
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
-      }, 2000);
+      document.body.removeChild(link);
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
       
       toast.success('תמונה הוכנה בהצלחה');
       
     } catch (err) {
-      console.error('[Download Image] CRITICAL ERROR:', err);
+      console.error('Download image error:', err);
       toast.error('שגיאה ביצירת תמונה');
     }
   }, [file, currentPage, annotations, preloadSignatureImages, renderAnnotationsToCanvas]);
