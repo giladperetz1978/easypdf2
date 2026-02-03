@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/popover';
 import { Slider } from '@/components/ui/slider';
 import { useLanguage } from '@/i18n/LanguageContext';
+import { useIsMobile } from '@/hooks/use-mobile';
 import type { Tool } from '@/types/pdf';
 
 interface ToolbarProps {
@@ -79,6 +80,7 @@ export function Toolbar({
   onNewFile,
 }: ToolbarProps) {
   const { t } = useLanguage();
+  const isMobile = useIsMobile();
 
   const tools: { id: Tool; icon: React.ReactNode; labelKey: string }[] = [
     { id: 'select', icon: <MousePointer2 className="w-4 h-4" />, labelKey: 'toolbar.select' },
@@ -89,6 +91,180 @@ export function Toolbar({
     { id: 'signature', icon: <PenTool className="w-4 h-4" />, labelKey: 'toolbar.signature' },
   ];
 
+  // Mobile layout: two rows
+  if (isMobile) {
+    return (
+      <div className="fixed top-[50px] left-2 right-2 z-50 animate-fade-in">
+        <div className="flex flex-col gap-1 px-2 py-2 bg-toolbar border border-toolbar-border rounded-lg toolbar-shadow">
+          {/* Row 1: Tools + New File */}
+          <div className="flex items-center justify-center gap-1 flex-wrap">
+            {onNewFile && (
+              <ToolButton title={t('toolbar.newFile')} onClick={onNewFile}>
+                <FilePlus className="w-4 h-4" />
+              </ToolButton>
+            )}
+            {tools.map((tool) => (
+              <ToolButton
+                key={tool.id}
+                active={activeTool === tool.id}
+                onClick={() => onToolChange(tool.id)}
+                title={t(tool.labelKey)}
+              >
+                {tool.icon}
+              </ToolButton>
+            ))}
+            
+            {/* Tool Settings inline */}
+            {activeTool === 'text' && (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="ghost" size="sm" className="text-xs h-8 px-2">
+                    {fontSize}px
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-48" align="center">
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">{t('toolbar.fontSizeLabel')}</p>
+                    <Slider
+                      value={[fontSize]}
+                      onValueChange={([v]) => onFontSizeChange(v)}
+                      min={8}
+                      max={48}
+                      step={1}
+                    />
+                    <p className="text-center text-sm text-muted-foreground">{fontSize}px</p>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            )}
+
+            {(activeTool === 'markX' || activeTool === 'markV') && (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="ghost" size="sm" className="text-xs h-8 px-2">
+                    {markSize}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-56" align="center">
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">{t('toolbar.markSizeLabel')}</p>
+                    <div className="grid grid-cols-5 gap-1">
+                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((size) => (
+                        <button
+                          key={size}
+                          onClick={() => onMarkSizeChange(size)}
+                          className={cn(
+                            "w-8 h-8 rounded text-sm font-medium transition-colors",
+                            markSize === size
+                              ? "bg-primary text-primary-foreground"
+                              : "bg-secondary hover:bg-accent"
+                          )}
+                        >
+                          {size}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            )}
+
+            {activeTool === 'draw' && (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="ghost" size="sm" className="text-xs h-8 px-2">
+                    {strokeWidth}px
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-48" align="center">
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">{t('toolbar.strokeWidthLabel')}</p>
+                    <Slider
+                      value={[strokeWidth]}
+                      onValueChange={([v]) => onStrokeWidthChange(v)}
+                      min={1}
+                      max={10}
+                      step={1}
+                    />
+                    <p className="text-center text-sm text-muted-foreground">{strokeWidth}px</p>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            )}
+
+            {activeTool === 'signature' && (
+              <>
+                {hasSignature ? (
+                  <>
+                    <Button variant="ghost" size="sm" className="text-xs h-8 px-2" onClick={onUseSignature}>
+                      {t('toolbar.useSignature')}
+                    </Button>
+                    <Button variant="ghost" size="sm" className="text-xs h-8 px-2" onClick={onCreateSignature}>
+                      {t('toolbar.newSignature')}
+                    </Button>
+                    <Button variant="ghost" size="sm" className="text-xs h-8 px-2 text-destructive" onClick={onDeleteSignature}>
+                      <Trash2 className="w-3 h-3" />
+                    </Button>
+                  </>
+                ) : (
+                  <Button variant="ghost" size="sm" className="text-xs h-8 px-2" onClick={onCreateSignature}>
+                    {t('toolbar.createSignature')}
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* Row 2: Zoom, Undo/Redo, Download, Clear */}
+          <div className="flex items-center justify-center gap-1 flex-wrap">
+            <ToolButton title={t('toolbar.zoomOut')} onClick={onZoomOut}>
+              <ZoomOut className="w-4 h-4" />
+            </ToolButton>
+            <span className="text-xs text-muted-foreground min-w-[2.5rem] text-center">
+              {Math.round(scale * 100)}%
+            </span>
+            <ToolButton title={t('toolbar.zoomIn')} onClick={onZoomIn}>
+              <ZoomIn className="w-4 h-4" />
+            </ToolButton>
+
+            <div className="w-px h-6 bg-border mx-1" />
+
+            <ToolButton title={t('toolbar.undo')} onClick={onUndo} disabled={!canUndo}>
+              <Undo2 className="w-4 h-4" />
+            </ToolButton>
+            <ToolButton title={t('toolbar.redo')} onClick={onRedo} disabled={!canRedo}>
+              <Redo2 className="w-4 h-4" />
+            </ToolButton>
+
+            <div className="w-px h-6 bg-border mx-1" />
+
+            <Popover>
+              <PopoverTrigger asChild>
+                <ToolButton title={t('toolbar.download')}>
+                  <Download className="w-4 h-4" />
+                </ToolButton>
+              </PopoverTrigger>
+              <PopoverContent className="w-40" align="center">
+                <div className="flex flex-col gap-1">
+                  <Button variant="ghost" size="sm" onClick={onDownloadPDF} className="justify-start">
+                    {t('toolbar.downloadPDF')}
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={onDownloadImage} className="justify-start">
+                    {t('toolbar.downloadImage')}
+                  </Button>
+                </div>
+              </PopoverContent>
+            </Popover>
+            <ToolButton title={t('toolbar.clearAll')} onClick={onClearAll}>
+              <Trash2 className="w-4 h-4" />
+            </ToolButton>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Desktop layout
   return (
     <div className="fixed top-4 left-4 right-4 z-50 animate-fade-in overflow-x-auto">
       <div className="flex items-center gap-1 px-3 py-2 bg-toolbar border border-toolbar-border rounded-lg toolbar-shadow w-max min-w-full justify-center mx-auto">
