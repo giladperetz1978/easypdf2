@@ -18,6 +18,7 @@ import { useLanguage } from '@/i18n/LanguageContext';
 import { jsPDF } from 'jspdf';
 import * as pdfjsLib from 'pdfjs-dist';
 import { toast } from 'sonner';
+import { downloadPDF, downloadImage } from '@/utils/fileDownload';
 import type { UserProfile } from '@/types/user';
 
 type Screen = 'splash' | 'language' | 'user-selection' | 'user-form' | 'file-upload' | 'editor';
@@ -430,33 +431,21 @@ export function PDFEditor() {
       }
       
       const pdfBlob = pdf.output('blob');
-      const fileName = 'document.pdf';
       
-      // Try Share API first (best for mobile/Android)
-      if (navigator.share && navigator.canShare) {
-        try {
-          const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
-          if (navigator.canShare({ files: [pdfFile] })) {
-            await navigator.share({ files: [pdfFile], title: fileName });
-            toast.success('PDF שותף בהצלחה');
-            return;
-          }
-        } catch (e) {
-          // Continue to fallback
+      // Use the new unified download utility
+      const result = await downloadPDF(pdfBlob, 'document.pdf');
+      
+      if (result.success) {
+        if (result.method === 'capacitor-filesystem') {
+          toast.success('PDF נשמר בהצלחה בתיקיית המסמכים');
+        } else if (result.method === 'web-share') {
+          toast.success('PDF שותף בהצלחה');
+        } else {
+          toast.success('PDF הוכן בהצלחה');
         }
+      } else {
+        toast.error('שגיאה בשמירת PDF');
       }
-      
-      // Fallback: blob URL download
-      const url = URL.createObjectURL(pdfBlob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
-      
-      toast.success('PDF הוכן בהצלחה');
       
     } catch (err) {
       console.error('Download PDF error:', err);
@@ -506,31 +495,20 @@ export function PDFEditor() {
       });
       const fileName = `document-page-${currentPage}.png`;
       
-      // Try Share API first (best for mobile/Android)
-      if (navigator.share && navigator.canShare) {
-        try {
-          const imageFile = new File([imageBlob], fileName, { type: 'image/png' });
-          if (navigator.canShare({ files: [imageFile] })) {
-            await navigator.share({ files: [imageFile], title: fileName });
-            toast.success('תמונה שותפה בהצלחה');
-            return;
-          }
-        } catch (e) {
-          // Continue to fallback
+      // Use the new unified download utility
+      const result = await downloadImage(imageBlob, fileName);
+      
+      if (result.success) {
+        if (result.method === 'capacitor-filesystem') {
+          toast.success('תמונה נשמרה בהצלחה בתיקיית המסמכים');
+        } else if (result.method === 'web-share') {
+          toast.success('תמונה שותפה בהצלחה');
+        } else {
+          toast.success('תמונה הוכנה בהצלחה');
         }
+      } else {
+        toast.error('שגיאה בשמירת תמונה');
       }
-      
-      // Fallback: blob URL download
-      const url = URL.createObjectURL(imageBlob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
-      
-      toast.success('תמונה הוכנה בהצלחה');
       
     } catch (err) {
       console.error('Download image error:', err);
