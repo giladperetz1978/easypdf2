@@ -118,8 +118,9 @@ export function Toolbar({
             {activeTool === 'text' && (
               <Popover>
                 <PopoverTrigger asChild>
-                  <Button variant="ghost" size="sm" className="text-xs h-8 px-2">
-                    {fontSize}px
+                  <Button variant="ghost" size="sm" className="text-xs h-auto px-2 py-1 flex flex-col items-center leading-tight">
+                    <span className="text-[10px] text-muted-foreground">{t('toolbar.fontSize')}</span>
+                    <span className="font-medium">{fontSize}</span>
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-48" align="center">
@@ -294,8 +295,9 @@ export function Toolbar({
         {activeTool === 'text' && (
           <Popover>
             <PopoverTrigger asChild>
-              <Button variant="ghost" size="sm" className="text-xs h-8">
-                {t('toolbar.fontSize')}: {fontSize}
+              <Button variant="ghost" size="sm" className="text-xs h-auto px-3 py-1 flex flex-col items-center leading-tight">
+                <span className="text-[10px] text-muted-foreground">{t('toolbar.fontSize')}</span>
+                <span className="font-medium">{fontSize}</span>
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-48" align="center">
