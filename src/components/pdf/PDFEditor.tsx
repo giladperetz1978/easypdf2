@@ -440,6 +440,23 @@ export function PDFEditor() {
       const pdfBlob = pdf.output('blob');
       const pdfFile = new File([pdfBlob], 'document.pdf', { type: 'application/pdf' });
       
+      // Helper function to download via blob URL
+      const downloadViaLink = () => {
+        const url = URL.createObjectURL(pdfBlob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'document.pdf';
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        // Delay cleanup for mobile browsers
+        setTimeout(() => {
+          document.body.removeChild(link);
+          URL.revokeObjectURL(url);
+        }, 1000);
+        toast.success('PDF הורד בהצלחה');
+      };
+      
       // Method 1: Try File System Access API (Save As dialog) - best for desktop browsers
       if ('showSaveFilePicker' in window) {
         try {
@@ -457,39 +474,40 @@ export function PDFEditor() {
           return;
         } catch (saveError: any) {
           // User cancelled or API failed
-          if (saveError.name !== 'AbortError') {
-            console.log('Save picker failed, trying other methods');
-          } else {
+          if (saveError.name === 'AbortError') {
             return; // User cancelled
           }
+          console.log('Save picker failed, trying other methods');
         }
       }
       
       // Method 2: Try Share API for mobile (especially Android apps)
-      if (navigator.share && navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+      if (navigator.share) {
         try {
-          await navigator.share({
-            files: [pdfFile],
-            title: 'document.pdf',
-          });
-          toast.success('PDF שותף בהצלחה');
-          return;
-        } catch (shareError) {
-          // User cancelled or share failed, fall back to download
-          console.log('Share cancelled or failed, falling back to download');
+          // Check if we can share files
+          const canShareFiles = navigator.canShare && navigator.canShare({ files: [pdfFile] });
+          
+          if (canShareFiles) {
+            await navigator.share({
+              files: [pdfFile],
+              title: 'document.pdf',
+            });
+            toast.success('PDF שותף בהצלחה');
+            return;
+          }
+        } catch (shareError: any) {
+          // If user cancelled, don't fall back
+          if (shareError.name === 'AbortError') {
+            return;
+          }
+          console.log('Share failed, falling back to download:', shareError);
         }
       }
       
-      // Method 3: Fallback - regular download
-      const url = URL.createObjectURL(pdfBlob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'document.pdf';
-      link.click();
-      URL.revokeObjectURL(url);
-      toast.success('PDF הורד בהצלחה');
+      // Method 3: Fallback - regular download with proper DOM attachment
+      downloadViaLink();
     } catch (err) {
-      console.error(err);
+      console.error('PDF generation error:', err);
       toast.error('שגיאה ביצירת PDF');
     }
   }, [file, annotations, preloadSignatureImages, renderAnnotationsToCanvas]);
@@ -543,6 +561,23 @@ export function PDFEditor() {
       const fileName = `document-page-${currentPage}.png`;
       const imageFile = new File([imageBlob], fileName, { type: 'image/png' });
       
+      // Helper function to download via blob URL
+      const downloadViaLink = () => {
+        const url = URL.createObjectURL(imageBlob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        // Delay cleanup for mobile browsers
+        setTimeout(() => {
+          document.body.removeChild(link);
+          URL.revokeObjectURL(url);
+        }, 1000);
+        toast.success('תמונה הורדה בהצלחה');
+      };
+      
       // Method 1: Try File System Access API (Save As dialog) - best for desktop browsers
       if ('showSaveFilePicker' in window) {
         try {
@@ -560,39 +595,39 @@ export function PDFEditor() {
           return;
         } catch (saveError: any) {
           // User cancelled or API failed
-          if (saveError.name !== 'AbortError') {
-            console.log('Save picker failed, trying other methods');
-          } else {
+          if (saveError.name === 'AbortError') {
             return; // User cancelled
           }
+          console.log('Save picker failed, trying other methods');
         }
       }
       
       // Method 2: Try Share API for mobile (especially Android apps)
-      if (navigator.share && navigator.canShare && navigator.canShare({ files: [imageFile] })) {
+      if (navigator.share) {
         try {
-          await navigator.share({
-            files: [imageFile],
-            title: fileName,
-          });
-          toast.success('תמונה שותפה בהצלחה');
-          return;
-        } catch (shareError) {
-          // User cancelled or share failed, fall back to download
-          console.log('Share cancelled or failed, falling back to download');
+          const canShareFiles = navigator.canShare && navigator.canShare({ files: [imageFile] });
+          
+          if (canShareFiles) {
+            await navigator.share({
+              files: [imageFile],
+              title: fileName,
+            });
+            toast.success('תמונה שותפה בהצלחה');
+            return;
+          }
+        } catch (shareError: any) {
+          // If user cancelled, don't fall back
+          if (shareError.name === 'AbortError') {
+            return;
+          }
+          console.log('Share failed, falling back to download:', shareError);
         }
       }
       
-      // Method 3: Fallback - regular download
-      const url = URL.createObjectURL(imageBlob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = fileName;
-      link.click();
-      URL.revokeObjectURL(url);
-      toast.success('תמונה הורדה בהצלחה');
+      // Method 3: Fallback - regular download with proper DOM attachment
+      downloadViaLink();
     } catch (err) {
-      console.error(err);
+      console.error('Image generation error:', err);
       toast.error('שגיאה ביצירת תמונה');
     }
   }, [file, currentPage, annotations, preloadSignatureImages, renderAnnotationsToCanvas]);
