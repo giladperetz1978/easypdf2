@@ -436,7 +436,32 @@ export function PDFEditor() {
         pdf.addImage(imgData, 'JPEG', 0, 0, viewport.width, viewport.height);
       }
       
-      pdf.save('document.pdf');
+      // Generate PDF blob
+      const pdfBlob = pdf.output('blob');
+      const pdfFile = new File([pdfBlob], 'document.pdf', { type: 'application/pdf' });
+      
+      // Try Share API for mobile (especially Android apps)
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
+        try {
+          await navigator.share({
+            files: [pdfFile],
+            title: 'document.pdf',
+          });
+          toast.success('PDF שותף בהצלחה');
+          return;
+        } catch (shareError) {
+          // User cancelled or share failed, fall back to download
+          console.log('Share cancelled or failed, falling back to download');
+        }
+      }
+      
+      // Fallback: regular download
+      const url = URL.createObjectURL(pdfBlob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'document.pdf';
+      link.click();
+      URL.revokeObjectURL(url);
       toast.success('PDF הורד בהצלחה');
     } catch (err) {
       console.error(err);
@@ -486,11 +511,34 @@ export function PDFEditor() {
       const pageAnnotations = annotations.filter(a => a.pageIndex === currentPage);
       renderAnnotationsToCanvas(ctx, pageAnnotations, 2);
       
-      // Download as image
+      // Generate image blob
+      const imageBlob = await new Promise<Blob>((resolve) => {
+        canvas.toBlob((blob) => resolve(blob!), 'image/png');
+      });
+      const imageFile = new File([imageBlob], `document-page-${currentPage}.png`, { type: 'image/png' });
+      
+      // Try Share API for mobile (especially Android apps)
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [imageFile] })) {
+        try {
+          await navigator.share({
+            files: [imageFile],
+            title: `document-page-${currentPage}.png`,
+          });
+          toast.success('תמונה שותפה בהצלחה');
+          return;
+        } catch (shareError) {
+          // User cancelled or share failed, fall back to download
+          console.log('Share cancelled or failed, falling back to download');
+        }
+      }
+      
+      // Fallback: regular download
+      const url = URL.createObjectURL(imageBlob);
       const link = document.createElement('a');
+      link.href = url;
       link.download = `document-page-${currentPage}.png`;
-      link.href = canvas.toDataURL('image/png');
       link.click();
+      URL.revokeObjectURL(url);
       toast.success('תמונה הורדה בהצלחה');
     } catch (err) {
       console.error(err);
