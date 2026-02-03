@@ -5,6 +5,7 @@ import { Toolbar } from './Toolbar';
 import { SignatureModal } from './SignatureModal';
 import { LoadingScreen } from './LoadingScreen';
 import { SplashScreen } from './SplashScreen';
+import { FileNameDialog } from './FileNameDialog';
 import { UserSelectionScreen } from '@/components/user/UserSelectionScreen';
 import { UserDetailsForm } from '@/components/user/UserDetailsForm';
 import { AutoFillDialog } from '@/components/user/AutoFillDialog';
@@ -45,6 +46,11 @@ export function PDFEditor() {
   const [signatureModalOpen, setSignatureModalOpen] = useState(false);
   const [pendingSignaturePos, setPendingSignaturePos] = useState<{x: number, y: number} | null>(null);
   const signatureImagesRef = useRef<Map<string, HTMLImageElement>>(new Map());
+  
+  // File name dialog state
+  const [fileNameDialogOpen, setFileNameDialogOpen] = useState(false);
+  const [pendingDownloadType, setPendingDownloadType] = useState<'pdf' | 'image' | null>(null);
+  const pendingBlobRef = useRef<Blob | null>(null);
 
   const { users, addUser, updateUser, deleteUser, canAddMore } = useUsers();
   const { annotations, selectedId, setSelectedId, addAnnotation, updateAnnotation, removeAnnotation, clearAll, undo, redo, canUndo, canRedo } = useAnnotations();
@@ -432,20 +438,10 @@ export function PDFEditor() {
       
       const pdfBlob = pdf.output('blob');
       
-      // Use the new unified download utility
-      const result = await downloadPDF(pdfBlob, 'document.pdf');
-      
-      if (result.success) {
-        if (result.method === 'capacitor-filesystem') {
-          toast.success('PDF נשמר בהצלחה בתיקיית המסמכים');
-        } else if (result.method === 'web-share') {
-          toast.success('PDF שותף בהצלחה');
-        } else {
-          toast.success('PDF הוכן בהצלחה');
-        }
-      } else {
-        toast.error('שגיאה בשמירת PDF');
-      }
+      // Store blob and open file name dialog
+      pendingBlobRef.current = pdfBlob;
+      setPendingDownloadType('pdf');
+      setFileNameDialogOpen(true);
       
     } catch (err) {
       console.error('Download PDF error:', err);
@@ -493,28 +489,44 @@ export function PDFEditor() {
       const imageBlob = await new Promise<Blob>((resolve) => {
         canvas.toBlob((blob) => resolve(blob!), 'image/png');
       });
-      const fileName = `document-page-${currentPage}.png`;
       
-      // Use the new unified download utility
-      const result = await downloadImage(imageBlob, fileName);
-      
-      if (result.success) {
-        if (result.method === 'capacitor-filesystem') {
-          toast.success('תמונה נשמרה בהצלחה בתיקיית המסמכים');
-        } else if (result.method === 'web-share') {
-          toast.success('תמונה שותפה בהצלחה');
-        } else {
-          toast.success('תמונה הוכנה בהצלחה');
-        }
-      } else {
-        toast.error('שגיאה בשמירת תמונה');
-      }
+      // Store blob and open file name dialog
+      pendingBlobRef.current = imageBlob;
+      setPendingDownloadType('image');
+      setFileNameDialogOpen(true);
       
     } catch (err) {
       console.error('Download image error:', err);
       toast.error('שגיאה ביצירת תמונה');
     }
   }, [file, currentPage, annotations, preloadSignatureImages, renderAnnotationsToCanvas]);
+
+  const handleFileNameConfirm = useCallback(async (fileName: string) => {
+    if (!pendingBlobRef.current || !pendingDownloadType) return;
+    
+    const blob = pendingBlobRef.current;
+    const type = pendingDownloadType;
+    
+    // Clear pending state
+    pendingBlobRef.current = null;
+    setPendingDownloadType(null);
+    
+    const result = type === 'pdf' 
+      ? await downloadPDF(blob, fileName)
+      : await downloadImage(blob, fileName);
+    
+    if (result.success) {
+      if (result.method === 'capacitor-filesystem') {
+        toast.success(type === 'pdf' ? 'PDF נשמר בהצלחה בתיקיית המסמכים' : 'תמונה נשמרה בהצלחה בתיקיית המסמכים');
+      } else if (result.method === 'web-share') {
+        toast.success(type === 'pdf' ? 'PDF שותף בהצלחה' : 'תמונה שותפה בהצלחה');
+      } else {
+        toast.success(type === 'pdf' ? 'PDF הוכן בהצלחה' : 'תמונה הוכנה בהצלחה');
+      }
+    } else {
+      toast.error(type === 'pdf' ? 'שגיאה בשמירת PDF' : 'שגיאה בשמירת תמונה');
+    }
+  }, []);
 
   const handleNewFile = useCallback(() => {
     setFile(null);
@@ -642,6 +654,15 @@ export function PDFEditor() {
         isOpen={signatureModalOpen}
         onClose={() => setSignatureModalOpen(false)}
         onSave={handleSaveSignature}
+      />
+
+      <FileNameDialog
+        open={fileNameDialogOpen}
+        onOpenChange={setFileNameDialogOpen}
+        defaultFileName="מסמך"
+        fileExtension={pendingDownloadType === 'pdf' ? 'pdf' : 'png'}
+        onConfirm={handleFileNameConfirm}
+        title={pendingDownloadType === 'pdf' ? 'בחר שם ל-PDF' : 'בחר שם לתמונה'}
       />
     </div>
   );
