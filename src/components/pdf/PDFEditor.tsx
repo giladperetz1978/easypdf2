@@ -440,7 +440,32 @@ export function PDFEditor() {
       const pdfBlob = pdf.output('blob');
       const pdfFile = new File([pdfBlob], 'document.pdf', { type: 'application/pdf' });
       
-      // Try Share API for mobile (especially Android apps)
+      // Method 1: Try File System Access API (Save As dialog) - best for desktop browsers
+      if ('showSaveFilePicker' in window) {
+        try {
+          const handle = await (window as any).showSaveFilePicker({
+            suggestedName: 'document.pdf',
+            types: [{
+              description: 'PDF Document',
+              accept: { 'application/pdf': ['.pdf'] },
+            }],
+          });
+          const writable = await handle.createWritable();
+          await writable.write(pdfBlob);
+          await writable.close();
+          toast.success('PDF נשמר בהצלחה');
+          return;
+        } catch (saveError: any) {
+          // User cancelled or API failed
+          if (saveError.name !== 'AbortError') {
+            console.log('Save picker failed, trying other methods');
+          } else {
+            return; // User cancelled
+          }
+        }
+      }
+      
+      // Method 2: Try Share API for mobile (especially Android apps)
       if (navigator.share && navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
         try {
           await navigator.share({
@@ -455,7 +480,7 @@ export function PDFEditor() {
         }
       }
       
-      // Fallback: regular download
+      // Method 3: Fallback - regular download
       const url = URL.createObjectURL(pdfBlob);
       const link = document.createElement('a');
       link.href = url;
@@ -515,14 +540,40 @@ export function PDFEditor() {
       const imageBlob = await new Promise<Blob>((resolve) => {
         canvas.toBlob((blob) => resolve(blob!), 'image/png');
       });
-      const imageFile = new File([imageBlob], `document-page-${currentPage}.png`, { type: 'image/png' });
+      const fileName = `document-page-${currentPage}.png`;
+      const imageFile = new File([imageBlob], fileName, { type: 'image/png' });
       
-      // Try Share API for mobile (especially Android apps)
+      // Method 1: Try File System Access API (Save As dialog) - best for desktop browsers
+      if ('showSaveFilePicker' in window) {
+        try {
+          const handle = await (window as any).showSaveFilePicker({
+            suggestedName: fileName,
+            types: [{
+              description: 'PNG Image',
+              accept: { 'image/png': ['.png'] },
+            }],
+          });
+          const writable = await handle.createWritable();
+          await writable.write(imageBlob);
+          await writable.close();
+          toast.success('תמונה נשמרה בהצלחה');
+          return;
+        } catch (saveError: any) {
+          // User cancelled or API failed
+          if (saveError.name !== 'AbortError') {
+            console.log('Save picker failed, trying other methods');
+          } else {
+            return; // User cancelled
+          }
+        }
+      }
+      
+      // Method 2: Try Share API for mobile (especially Android apps)
       if (navigator.share && navigator.canShare && navigator.canShare({ files: [imageFile] })) {
         try {
           await navigator.share({
             files: [imageFile],
-            title: `document-page-${currentPage}.png`,
+            title: fileName,
           });
           toast.success('תמונה שותפה בהצלחה');
           return;
@@ -532,11 +583,11 @@ export function PDFEditor() {
         }
       }
       
-      // Fallback: regular download
+      // Method 3: Fallback - regular download
       const url = URL.createObjectURL(imageBlob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `document-page-${currentPage}.png`;
+      link.download = fileName;
       link.click();
       URL.revokeObjectURL(url);
       toast.success('תמונה הורדה בהצלחה');
