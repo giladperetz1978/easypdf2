@@ -502,18 +502,30 @@ export function PDFEditor() {
   }, [file, currentPage, annotations, preloadSignatureImages, renderAnnotationsToCanvas]);
 
   const handleFileNameConfirm = useCallback(async (fileName: string) => {
-    if (!pendingBlobRef.current || !pendingDownloadType) return;
+    console.log('[FileNameConfirm] Called with fileName:', fileName);
+    console.log('[FileNameConfirm] pendingBlobRef.current:', pendingBlobRef.current);
+    console.log('[FileNameConfirm] pendingDownloadType:', pendingDownloadType);
+    
+    if (!pendingBlobRef.current || !pendingDownloadType) {
+      console.error('[FileNameConfirm] Missing blob or type!');
+      toast.error('שגיאה - נא לנסות שוב');
+      return;
+    }
     
     const blob = pendingBlobRef.current;
     const type = pendingDownloadType;
     
-    // Clear pending state
-    pendingBlobRef.current = null;
-    setPendingDownloadType(null);
+    console.log('[FileNameConfirm] Starting download, blob size:', blob.size, 'type:', type);
     
     const result = type === 'pdf' 
       ? await downloadPDF(blob, fileName)
       : await downloadImage(blob, fileName);
+    
+    console.log('[FileNameConfirm] Download result:', result);
+    
+    // Clear pending state AFTER download
+    pendingBlobRef.current = null;
+    setPendingDownloadType(null);
     
     if (result.success) {
       if (result.method === 'capacitor-filesystem') {
@@ -526,7 +538,7 @@ export function PDFEditor() {
     } else {
       toast.error(type === 'pdf' ? 'שגיאה בשמירת PDF' : 'שגיאה בשמירת תמונה');
     }
-  }, []);
+  }, [pendingDownloadType]);
 
   const handleNewFile = useCallback(() => {
     setFile(null);
