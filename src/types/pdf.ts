@@ -1,4 +1,4 @@
-export type Tool = 'select' | 'text' | 'markX' | 'markV' | 'draw' | 'signature';
+export type Tool = 'select' | 'text' | 'markX' | 'markV' | 'draw' | 'signature' | 'image';
 
 export interface TextAnnotation {
   id: string;
@@ -40,7 +40,18 @@ export interface SignatureAnnotation {
   pageIndex: number;
 }
 
-export type Annotation = TextAnnotation | MarkAnnotation | DrawAnnotation | SignatureAnnotation;
+export interface ImageAnnotation {
+  id: string;
+  type: 'image';
+  x: number;
+  y: number;
+  dataUrl: string;
+  width: number;
+  height: number;
+  pageIndex: number;
+}
+
+export type Annotation = TextAnnotation | MarkAnnotation | DrawAnnotation | SignatureAnnotation | ImageAnnotation;
 
 export interface PDFPageData {
   pageIndex: number;

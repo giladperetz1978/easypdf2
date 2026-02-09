@@ -304,11 +304,11 @@ export function PDFEditor() {
     toast.success('החתימה נשמרה');
   }, [saveSignature, pendingSignaturePos, addAnnotation, currentPage]);
 
-  // Helper function to preload signature images
+  // Helper function to preload signature and image annotations
   const preloadSignatureImages = useCallback(async () => {
-    const signatureAnnotations = annotations.filter(a => a.type === 'signature');
-    const promises = signatureAnnotations.map(async (ann) => {
-      if (ann.type === 'signature' && !signatureImagesRef.current.has(ann.id)) {
+    const imageAnnotations = annotations.filter(a => a.type === 'signature' || a.type === 'image');
+    const promises = imageAnnotations.map(async (ann) => {
+      if ((ann.type === 'signature' || ann.type === 'image') && !signatureImagesRef.current.has(ann.id)) {
         return new Promise<void>((resolve) => {
           const img = new Image();
           img.onload = () => {
@@ -316,7 +316,7 @@ export function PDFEditor() {
             resolve();
           };
           img.onerror = () => resolve();
-          img.src = ann.dataUrl;
+          img.src = (ann as any).dataUrl;
         });
       }
     });
@@ -364,7 +364,7 @@ export function PDFEditor() {
         });
         ctx.stroke();
         ctx.restore();
-      } else if (ann.type === 'signature') {
+      } else if (ann.type === 'signature' || ann.type === 'image') {
         const img = signatureImagesRef.current.get(ann.id);
         if (img) {
           ctx.drawImage(
@@ -540,6 +540,109 @@ export function PDFEditor() {
     }
   }, [pendingDownloadType]);
 
+  const handleAddImage = useCallback((dataUrl: string, width: number, height: number) => {
+    addAnnotation({
+      id: crypto.randomUUID(),
+      type: 'image',
+      x: 50,
+      y: 100,
+      dataUrl,
+      width,
+      height,
+      pageIndex: currentPage,
+    });
+    setActiveTool('select');
+    toast.success('תמונה נוספה');
+  }, [addAnnotation, currentPage, setActiveTool]);
+
+  const handleMergeFile = useCallback(async (mergeFile: File) => {
+    if (!file) return;
+    try {
+      toast.info('ממזג קבצים...');
+      
+      // Load the merge PDF to get its page count
+      const arrayBuffer = await mergeFile.arrayBuffer();
+      const mergePdfDoc = await pdfjsLib.getDocument({
+        data: arrayBuffer,
+        cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/cmaps/',
+        cMapPacked: true,
+        standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/standard_fonts/',
+        useSystemFonts: true,
+        disableFontFace: true,
+      }).promise;
+
+      // We'll use PDF-lib or jsPDF to merge - but since we only have jsPDF,
+      // we render both PDFs to images and combine into a new PDF
+      const originalBuffer = await file.arrayBuffer();
+      const originalPdfDoc = await pdfjsLib.getDocument({
+        data: originalBuffer,
+        cMapUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/cmaps/',
+        cMapPacked: true,
+        standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/standard_fonts/',
+        useSystemFonts: true,
+        disableFontFace: true,
+      }).promise;
+
+      const pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'px',
+        format: 'a4',
+      });
+
+      let firstPage = true;
+
+      // Render original pages
+      for (let i = 1; i <= originalPdfDoc.numPages; i++) {
+        const page = await originalPdfDoc.getPage(i);
+        const viewport = page.getViewport({ scale: 2 });
+        const canvas = document.createElement('canvas');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        const ctx = canvas.getContext('2d')!;
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        
+        if (!firstPage) pdf.addPage([viewport.width, viewport.height]);
+        else {
+          // Set first page size
+          const internal = pdf.internal as any;
+          internal.pageSize.width = viewport.width;
+          internal.pageSize.height = viewport.height;
+        }
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, viewport.width, viewport.height);
+        firstPage = false;
+      }
+
+      // Render merge pages
+      for (let i = 1; i <= mergePdfDoc.numPages; i++) {
+        const page = await mergePdfDoc.getPage(i);
+        const viewport = page.getViewport({ scale: 2 });
+        const canvas = document.createElement('canvas');
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        const ctx = canvas.getContext('2d')!;
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        
+        pdf.addPage([viewport.width, viewport.height]);
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, viewport.width, viewport.height);
+      }
+
+      // Convert merged PDF to blob and then to File
+      const mergedBlob = pdf.output('blob');
+      const mergedFile = new File([mergedBlob], 'merged.pdf', { type: 'application/pdf' });
+      
+      // Reset and load merged file
+      clearAll();
+      signatureImagesRef.current.clear();
+      setFile(mergedFile);
+      setCurrentPage(1);
+      
+      toast.success(`מוזג בהצלחה! ${originalPdfDoc.numPages + mergePdfDoc.numPages} עמודים`);
+    } catch (err) {
+      console.error('Merge error:', err);
+      toast.error('שגיאה במיזוג קבצים');
+    }
+  }, [file, clearAll]);
+
   const handleNewFile = useCallback(() => {
     setFile(null);
     setCurrentPage(1);
@@ -640,6 +743,8 @@ export function PDFEditor() {
         canUndo={canUndo}
         canRedo={canRedo}
         onNewFile={handleNewFile}
+        onAddImage={handleAddImage}
+        onMergeFile={handleMergeFile}
       />
 
       <PDFViewer

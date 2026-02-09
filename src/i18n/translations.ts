@@ -83,6 +83,8 @@ export const translations: Record<Language, Record<string, string>> = {
     'toolbar.downloadImage': 'הורד כתמונה',
     'toolbar.clearAll': 'נקה הכל',
     'toolbar.newFile': 'קובץ חדש',
+    'toolbar.addImage': 'הוסף תמונה',
+    'toolbar.mergeFile': 'מיזוג קובץ',
     
     // Auto-fill Dialog
     'autoFill.title': 'מילוי אוטומטי',
@@ -183,6 +185,8 @@ export const translations: Record<Language, Record<string, string>> = {
     'toolbar.downloadImage': 'Download as Image',
     'toolbar.clearAll': 'Clear All',
     'toolbar.newFile': 'New File',
+    'toolbar.addImage': 'Add Image',
+    'toolbar.mergeFile': 'Merge File',
     
     // Auto-fill Dialog
     'autoFill.title': 'Auto-fill',
@@ -283,6 +287,8 @@ export const translations: Record<Language, Record<string, string>> = {
     'toolbar.downloadImage': 'Скачать как изображение',
     'toolbar.clearAll': 'Очистить всё',
     'toolbar.newFile': 'Новый файл',
+    'toolbar.addImage': 'Добавить изображение',
+    'toolbar.mergeFile': 'Объединить файл',
     
     // Auto-fill Dialog
     'autoFill.title': 'Автозаполнение',
@@ -383,6 +389,8 @@ export const translations: Record<Language, Record<string, string>> = {
     'toolbar.downloadImage': 'Télécharger en image',
     'toolbar.clearAll': 'Tout effacer',
     'toolbar.newFile': 'Nouveau fichier',
+    'toolbar.addImage': 'Ajouter une image',
+    'toolbar.mergeFile': 'Fusionner un fichier',
     
     // Auto-fill Dialog
     'autoFill.title': 'Remplissage automatique',
@@ -483,6 +491,8 @@ export const translations: Record<Language, Record<string, string>> = {
     'toolbar.downloadImage': '下载为图片',
     'toolbar.clearAll': '全部清除',
     'toolbar.newFile': '新文件',
+    'toolbar.addImage': '添加图片',
+    'toolbar.mergeFile': '合并文件',
     
     // Auto-fill Dialog
     'autoFill.title': '自动填充',

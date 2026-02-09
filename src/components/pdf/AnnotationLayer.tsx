@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { X, Trash2, GripVertical } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { Annotation, TextAnnotation, MarkAnnotation, DrawAnnotation, SignatureAnnotation } from '@/types/pdf';
+import type { Annotation, TextAnnotation, MarkAnnotation, DrawAnnotation, SignatureAnnotation, ImageAnnotation } from '@/types/pdf';
 import type { UserProfile } from '@/types/user';
 import { TextAutocomplete } from './TextAutocomplete';
 interface AnnotationLayerProps {
@@ -290,6 +290,19 @@ function AnnotationItem({
     );
   }
 
+  if (annotation.type === 'image') {
+    return (
+      <ImageAnnotationItem
+        annotation={annotation}
+        isSelected={isSelected}
+        onPointerDown={handlePointerDown}
+        onUpdate={onUpdate}
+        onRemove={onRemove}
+        scale={scale}
+      />
+    );
+  }
+
   return null;
 }
 
@@ -471,6 +484,116 @@ function SignatureAnnotationItem({
         >
           <X className="w-3 h-3" />
         </button>
+      )}
+    </div>
+  );
+}
+
+function ImageAnnotationItem({
+  annotation,
+  isSelected,
+  onPointerDown,
+  onUpdate,
+  onRemove,
+  scale,
+}: {
+  annotation: ImageAnnotation;
+  isSelected: boolean;
+  onPointerDown: (e: React.MouseEvent | React.TouchEvent) => void;
+  onUpdate: (id: string, updates: Record<string, unknown>) => void;
+  onRemove: (id: string) => void;
+  scale: number;
+}) {
+  const [isResizing, setIsResizing] = useState(false);
+  const resizeStartRef = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
+
+  const handleResizeStart = (e: React.MouseEvent | React.TouchEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    setIsResizing(true);
+    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+    resizeStartRef.current = {
+      x: clientX,
+      y: clientY,
+      w: annotation.width,
+      h: annotation.height,
+    };
+  };
+
+  useEffect(() => {
+    if (!isResizing) return;
+
+    const handleMove = (e: MouseEvent | TouchEvent) => {
+      e.preventDefault();
+      if (!resizeStartRef.current) return;
+      const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
+      const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
+      const dx = (clientX - resizeStartRef.current.x) / scale;
+      const dy = (clientY - resizeStartRef.current.y) / scale;
+      // Maintain aspect ratio
+      const aspectRatio = resizeStartRef.current.w / resizeStartRef.current.h;
+      const delta = Math.max(dx, dy / aspectRatio);
+      const newW = Math.max(30, resizeStartRef.current.w + delta);
+      const newH = newW / aspectRatio;
+      onUpdate(annotation.id, { width: newW, height: newH });
+    };
+
+    const handleUp = () => {
+      setIsResizing(false);
+      resizeStartRef.current = null;
+    };
+
+    window.addEventListener('mousemove', handleMove);
+    window.addEventListener('mouseup', handleUp);
+    window.addEventListener('touchmove', handleMove, { passive: false });
+    window.addEventListener('touchend', handleUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMove);
+      window.removeEventListener('mouseup', handleUp);
+      window.removeEventListener('touchmove', handleMove);
+      window.removeEventListener('touchend', handleUp);
+    };
+  }, [isResizing, annotation.id, annotation.width, annotation.height, scale, onUpdate]);
+
+  return (
+    <div
+      className={cn(
+        "absolute cursor-move group pointer-events-auto touch-none bg-transparent",
+        isSelected && "ring-2 ring-primary rounded"
+      )}
+      style={{
+        left: annotation.x * scale,
+        top: annotation.y * scale,
+        width: annotation.width * scale,
+        height: annotation.height * scale,
+      }}
+      onMouseDown={onPointerDown}
+      onTouchStart={onPointerDown}
+    >
+      <img
+        src={annotation.dataUrl}
+        alt="תמונה"
+        className="w-full h-full object-contain pointer-events-none"
+        draggable={false}
+      />
+      {isSelected && (
+        <>
+          <button
+            onClick={() => onRemove(annotation.id)}
+            className="absolute -top-2 -right-2 p-1 bg-destructive text-destructive-foreground rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+          >
+            <X className="w-3 h-3" />
+          </button>
+          {/* Resize handle */}
+          <div
+            className="absolute -bottom-2 -right-2 w-5 h-5 bg-primary rounded-full cursor-se-resize flex items-center justify-center"
+            onMouseDown={handleResizeStart}
+            onTouchStart={handleResizeStart}
+          >
+            <GripVertical className="w-3 h-3 text-primary-foreground rotate-45" />
+          </div>
+        </>
       )}
     </div>
   );
