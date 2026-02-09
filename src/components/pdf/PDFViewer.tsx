@@ -291,26 +291,28 @@ export function PDFViewer({
 
   return (
     <div className="flex flex-col items-center gap-4 pt-20 pb-8">
-      {/* Page navigation */}
-      <div className="flex items-center gap-4 text-sm text-muted-foreground">
-        <button
-          onClick={() => onPageChange(Math.max(1, currentPage - 1))}
-          disabled={currentPage <= 1}
-          className="px-3 py-1 rounded bg-secondary hover:bg-accent disabled:opacity-50"
-        >
-          הקודם
-        </button>
-        <span>
-          עמוד {currentPage} מתוך {totalPages}
-        </span>
-        <button
-          onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
-          disabled={currentPage >= totalPages}
-          className="px-3 py-1 rounded bg-secondary hover:bg-accent disabled:opacity-50"
-        >
-          הבא
-        </button>
-      </div>
+      {/* Page navigation - fixed on mobile so it's always accessible */}
+      {totalPages > 1 && (
+        <div className="flex items-center gap-4 text-sm text-muted-foreground sticky top-0 z-20 bg-background/90 backdrop-blur-sm px-4 py-2 rounded-lg shadow-sm">
+          <button
+            onClick={() => onPageChange(Math.max(1, currentPage - 1))}
+            disabled={currentPage <= 1}
+            className="px-3 py-1 rounded bg-secondary hover:bg-accent disabled:opacity-50 min-w-[60px]"
+          >
+            הקודם
+          </button>
+          <span className="whitespace-nowrap">
+            עמוד {currentPage} מתוך {totalPages}
+          </span>
+          <button
+            onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
+            disabled={currentPage >= totalPages}
+            className="px-3 py-1 rounded bg-secondary hover:bg-accent disabled:opacity-50 min-w-[60px]"
+          >
+            הבא
+          </button>
+        </div>
+      )}
 
       {/* Scrollable PDF Container - LTR for correct coordinate calculation */}
       <div 

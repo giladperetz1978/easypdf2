@@ -608,10 +608,10 @@ export function PDFEditor() {
 
       let firstPage = true;
 
-      // Render original pages
+      // Render original pages at scale 1 to preserve original dimensions
       for (let i = 1; i <= originalPdfDoc.numPages; i++) {
         const page = await originalPdfDoc.getPage(i);
-        const viewport = page.getViewport({ scale: 2 });
+        const viewport = page.getViewport({ scale: 1 });
         const canvas = document.createElement('canvas');
         canvas.width = viewport.width;
         canvas.height = viewport.height;
@@ -629,10 +629,10 @@ export function PDFEditor() {
         firstPage = false;
       }
 
-      // Render merge pages
+      // Render merge pages at scale 1 to preserve original dimensions
       for (let i = 1; i <= mergePdfDoc.numPages; i++) {
         const page = await mergePdfDoc.getPage(i);
-        const viewport = page.getViewport({ scale: 2 });
+        const viewport = page.getViewport({ scale: 1 });
         const canvas = document.createElement('canvas');
         canvas.width = viewport.width;
         canvas.height = viewport.height;
