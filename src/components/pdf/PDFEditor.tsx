@@ -367,13 +367,30 @@ export function PDFEditor() {
       } else if (ann.type === 'signature' || ann.type === 'image') {
         const img = signatureImagesRef.current.get(ann.id);
         if (img) {
-          ctx.drawImage(
-            img,
-            ann.x * outputScale,
-            ann.y * outputScale,
-            ann.width * outputScale,
-            ann.height * outputScale
-          );
+          const rotation = ann.type === 'image' ? (ann.rotation || 0) : 0;
+          if (rotation !== 0) {
+            ctx.save();
+            const cx = (ann.x + ann.width / 2) * outputScale;
+            const cy = (ann.y + ann.height / 2) * outputScale;
+            ctx.translate(cx, cy);
+            ctx.rotate((rotation * Math.PI) / 180);
+            ctx.drawImage(
+              img,
+              (-ann.width / 2) * outputScale,
+              (-ann.height / 2) * outputScale,
+              ann.width * outputScale,
+              ann.height * outputScale
+            );
+            ctx.restore();
+          } else {
+            ctx.drawImage(
+              img,
+              ann.x * outputScale,
+              ann.y * outputScale,
+              ann.width * outputScale,
+              ann.height * outputScale
+            );
+          }
         }
       }
     });
