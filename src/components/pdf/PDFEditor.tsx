@@ -762,6 +762,9 @@ export function PDFEditor() {
         onNewFile={handleNewFile}
         onAddImage={handleAddImage}
         onMergeFile={handleMergeFile}
+        currentPage={currentPage}
+        totalPages={totalPages}
+        onPageChange={setCurrentPage}
       />
 
       <PDFViewer

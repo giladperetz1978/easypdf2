@@ -54,6 +54,9 @@ interface ToolbarProps {
   onNewFile?: () => void;
   onAddImage?: (dataUrl: string, width: number, height: number) => void;
   onMergeFile?: (file: File) => void;
+  currentPage?: number;
+  totalPages?: number;
+  onPageChange?: (page: number) => void;
 }
 
 const markSizes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -84,6 +87,9 @@ export function Toolbar({
   onNewFile,
   onAddImage,
   onMergeFile,
+  currentPage,
+  totalPages,
+  onPageChange,
 }: ToolbarProps) {
   const { t } = useLanguage();
   const isMobile = useIsMobile();
@@ -308,6 +314,29 @@ export function Toolbar({
               <Trash2 className="w-4 h-4" />
             </ToolButton>
           </div>
+
+          {/* Row 3: Page navigation (mobile only) */}
+          {totalPages != null && totalPages > 1 && onPageChange && currentPage != null && (
+            <div className="flex items-center justify-center gap-2">
+              <button
+                onClick={() => onPageChange(Math.max(1, currentPage - 1))}
+                disabled={currentPage <= 1}
+                className="px-3 py-1 rounded bg-secondary hover:bg-accent disabled:opacity-50 text-xs min-w-[50px]"
+              >
+                {t('toolbar.prevPage') || 'הקודם'}
+              </button>
+              <span className="text-xs text-muted-foreground whitespace-nowrap">
+                {currentPage} / {totalPages}
+              </span>
+              <button
+                onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
+                disabled={currentPage >= totalPages}
+                className="px-3 py-1 rounded bg-secondary hover:bg-accent disabled:opacity-50 text-xs min-w-[50px]"
+              >
+                {t('toolbar.nextPage') || 'הבא'}
+              </button>
+            </div>
+          )}
         </div>
         {/* Hidden file inputs */}
         <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageSelect} />
