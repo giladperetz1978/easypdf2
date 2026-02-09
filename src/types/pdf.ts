@@ -48,6 +48,7 @@ export interface ImageAnnotation {
   dataUrl: string;
   width: number;
   height: number;
+  rotation?: number;
   pageIndex: number;
 }
 

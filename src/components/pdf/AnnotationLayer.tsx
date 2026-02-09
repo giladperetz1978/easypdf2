@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { X, Trash2, GripVertical } from 'lucide-react';
+import { X, Trash2, GripVertical, RotateCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Annotation, TextAnnotation, MarkAnnotation, DrawAnnotation, SignatureAnnotation, ImageAnnotation } from '@/types/pdf';
 import type { UserProfile } from '@/types/user';
@@ -576,6 +576,7 @@ function ImageAnnotationItem({
         alt="תמונה"
         className="w-full h-full object-contain pointer-events-none"
         draggable={false}
+        style={{ transform: `rotate(${annotation.rotation || 0}deg)` }}
       />
       {isSelected && (
         <>
@@ -584,6 +585,16 @@ function ImageAnnotationItem({
             className="absolute -top-2 -right-2 p-1 bg-destructive text-destructive-foreground rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
           >
             <X className="w-3 h-3" />
+          </button>
+          {/* Rotate handle */}
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onUpdate(annotation.id, { rotation: ((annotation.rotation || 0) + 90) % 360 });
+            }}
+            className="absolute -top-2 -left-2 p-1 bg-primary text-primary-foreground rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+          >
+            <RotateCw className="w-3 h-3" />
           </button>
           {/* Resize handle */}
           <div
