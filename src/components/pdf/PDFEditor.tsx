@@ -600,16 +600,26 @@ export function PDFEditor() {
         disableFontFace: true,
       }).promise;
 
+      // Get first page dimensions to initialize jsPDF correctly
+      const firstOrigPage = await originalPdfDoc.getPage(1);
+      const firstVp = firstOrigPage.getViewport({ scale: 1 });
+
       const pdf = new jsPDF({
-        orientation: 'portrait',
+        orientation: firstVp.width > firstVp.height ? 'landscape' : 'portrait',
         unit: 'pt',
-        format: 'a4',
+        format: [firstVp.width, firstVp.height],
       });
 
-      let firstPage = true;
+      // Render first page
+      const firstCanvas = document.createElement('canvas');
+      firstCanvas.width = firstVp.width;
+      firstCanvas.height = firstVp.height;
+      const firstCtx = firstCanvas.getContext('2d')!;
+      await firstOrigPage.render({ canvasContext: firstCtx, viewport: firstVp }).promise;
+      pdf.addImage(firstCanvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, firstVp.width, firstVp.height);
 
-      // Render original pages at scale 1 to preserve original dimensions
-      for (let i = 1; i <= originalPdfDoc.numPages; i++) {
+      // Render remaining original pages
+      for (let i = 2; i <= originalPdfDoc.numPages; i++) {
         const page = await originalPdfDoc.getPage(i);
         const viewport = page.getViewport({ scale: 1 });
         const canvas = document.createElement('canvas');
@@ -617,19 +627,11 @@ export function PDFEditor() {
         canvas.height = viewport.height;
         const ctx = canvas.getContext('2d')!;
         await page.render({ canvasContext: ctx, viewport }).promise;
-        
-        if (!firstPage) pdf.addPage([viewport.width, viewport.height]);
-        else {
-          // Set first page size
-          const internal = pdf.internal as any;
-          internal.pageSize.width = viewport.width;
-          internal.pageSize.height = viewport.height;
-        }
+        pdf.addPage([viewport.width, viewport.height]);
         pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, viewport.width, viewport.height);
-        firstPage = false;
       }
 
-      // Render merge pages at scale 1 to preserve original dimensions
+      // Render merge pages
       for (let i = 1; i <= mergePdfDoc.numPages; i++) {
         const page = await mergePdfDoc.getPage(i);
         const viewport = page.getViewport({ scale: 1 });
@@ -638,7 +640,6 @@ export function PDFEditor() {
         canvas.height = viewport.height;
         const ctx = canvas.getContext('2d')!;
         await page.render({ canvasContext: ctx, viewport }).promise;
-        
         pdf.addPage([viewport.width, viewport.height]);
         pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, viewport.width, viewport.height);
       }
