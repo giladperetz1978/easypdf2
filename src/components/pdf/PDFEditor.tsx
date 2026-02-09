@@ -600,48 +600,53 @@ export function PDFEditor() {
         disableFontFace: true,
       }).promise;
 
+      const renderScale = 2; // High-res rendering for quality
+
       // Get first page dimensions to initialize jsPDF correctly
       const firstOrigPage = await originalPdfDoc.getPage(1);
-      const firstVp = firstOrigPage.getViewport({ scale: 1 });
+      const firstVpBase = firstOrigPage.getViewport({ scale: 1 });
+      const firstVpHi = firstOrigPage.getViewport({ scale: renderScale });
 
       const pdf = new jsPDF({
-        orientation: firstVp.width > firstVp.height ? 'landscape' : 'portrait',
+        orientation: firstVpBase.width > firstVpBase.height ? 'landscape' : 'portrait',
         unit: 'pt',
-        format: [firstVp.width, firstVp.height],
+        format: [firstVpBase.width, firstVpBase.height],
       });
 
-      // Render first page
+      // Render first page at high res
       const firstCanvas = document.createElement('canvas');
-      firstCanvas.width = firstVp.width;
-      firstCanvas.height = firstVp.height;
+      firstCanvas.width = firstVpHi.width;
+      firstCanvas.height = firstVpHi.height;
       const firstCtx = firstCanvas.getContext('2d')!;
-      await firstOrigPage.render({ canvasContext: firstCtx, viewport: firstVp }).promise;
-      pdf.addImage(firstCanvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, firstVp.width, firstVp.height);
+      await firstOrigPage.render({ canvasContext: firstCtx, viewport: firstVpHi }).promise;
+      pdf.addImage(firstCanvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, firstVpBase.width, firstVpBase.height);
 
       // Render remaining original pages
       for (let i = 2; i <= originalPdfDoc.numPages; i++) {
         const page = await originalPdfDoc.getPage(i);
-        const viewport = page.getViewport({ scale: 1 });
+        const vpBase = page.getViewport({ scale: 1 });
+        const vpHi = page.getViewport({ scale: renderScale });
         const canvas = document.createElement('canvas');
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
+        canvas.width = vpHi.width;
+        canvas.height = vpHi.height;
         const ctx = canvas.getContext('2d')!;
-        await page.render({ canvasContext: ctx, viewport }).promise;
-        pdf.addPage([viewport.width, viewport.height]);
-        pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, viewport.width, viewport.height);
+        await page.render({ canvasContext: ctx, viewport: vpHi }).promise;
+        pdf.addPage([vpBase.width, vpBase.height]);
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, vpBase.width, vpBase.height);
       }
 
       // Render merge pages
       for (let i = 1; i <= mergePdfDoc.numPages; i++) {
         const page = await mergePdfDoc.getPage(i);
-        const viewport = page.getViewport({ scale: 1 });
+        const vpBase = page.getViewport({ scale: 1 });
+        const vpHi = page.getViewport({ scale: renderScale });
         const canvas = document.createElement('canvas');
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
+        canvas.width = vpHi.width;
+        canvas.height = vpHi.height;
         const ctx = canvas.getContext('2d')!;
-        await page.render({ canvasContext: ctx, viewport }).promise;
-        pdf.addPage([viewport.width, viewport.height]);
-        pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, viewport.width, viewport.height);
+        await page.render({ canvasContext: ctx, viewport: vpHi }).promise;
+        pdf.addPage([vpBase.width, vpBase.height]);
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, vpBase.width, vpBase.height);
       }
 
       // Convert merged PDF to blob and then to File
