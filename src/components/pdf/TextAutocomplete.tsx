@@ -126,14 +126,24 @@ export function TextAutocomplete({
     textareaRef.current?.focus();
   };
 
-  // Calculate width based on longest line
+  // Calculate width based on actual text measurement
   const getTextWidth = () => {
     const lines = value.split('\n');
-    const longestLine = lines.reduce((a, b) => a.length > b.length ? a : b, '');
     const minWidth = 100;
-    const charWidth = fontSize * scale * 0.6;
-    const calculatedWidth = Math.max(longestLine.length * charWidth, minWidth);
-    return calculatedWidth;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      // Fallback to character count
+      const longestLine = lines.reduce((a, b) => a.length > b.length ? a : b, '');
+      return Math.max(longestLine.length * fontSize * scale * 0.6, minWidth);
+    }
+    ctx.font = `${fontSize * scale}px sans-serif`;
+    let maxWidth = 0;
+    for (const line of lines) {
+      const measured = ctx.measureText(line);
+      if (measured.width > maxWidth) maxWidth = measured.width;
+    }
+    return Math.max(maxWidth + fontSize * scale, minWidth);
   };
 
   return (

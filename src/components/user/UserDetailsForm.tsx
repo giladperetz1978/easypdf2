@@ -270,20 +270,7 @@ export function UserDetailsForm({
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label>{t('userForm.signature')}</Label>
-              {signature && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={clearSignature}
-                >
-                  <Trash2 className="w-4 h-4 mx-1" />
-                  {t('signatureModal.clear')}
-                </Button>
-              )}
-            </div>
+            <Label>{t('userForm.signature')}</Label>
             <Card className="p-0 overflow-hidden">
               <canvas
                 ref={canvasRef}
@@ -302,10 +289,24 @@ export function UserDetailsForm({
             </p>
           </div>
 
-          <Button type="submit" className="w-full">
-            <Save className="w-4 h-4 mx-2" />
-            {t('userForm.save')}
-          </Button>
+          <div className="flex gap-2 pt-2">
+            {signature && (
+              <Button
+                type="button"
+                variant="outline"
+                size="default"
+                onClick={clearSignature}
+                className="gap-1"
+              >
+                <Trash2 className="w-4 h-4" />
+                {t('signatureModal.clear')}
+              </Button>
+            )}
+            <Button type="submit" className="flex-1">
+              <Save className="w-4 h-4 mx-2" />
+              {t('userForm.save')}
+            </Button>
+          </div>
         </form>
       </div>
     </div>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import {
   MousePointer2,
   Type,
@@ -13,6 +13,8 @@ import {
   Undo2,
   Redo2,
   FilePlus,
+  Image,
+  Merge,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -50,6 +52,8 @@ interface ToolbarProps {
   canUndo: boolean;
   canRedo: boolean;
   onNewFile?: () => void;
+  onAddImage?: (dataUrl: string, width: number, height: number) => void;
+  onMergeFile?: (file: File) => void;
 }
 
 const markSizes = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -78,9 +82,44 @@ export function Toolbar({
   canUndo,
   canRedo,
   onNewFile,
+  onAddImage,
+  onMergeFile,
 }: ToolbarProps) {
   const { t } = useLanguage();
   const isMobile = useIsMobile();
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const mergeInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !onAddImage) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new window.Image();
+      img.onload = () => {
+        // Scale down if too large
+        let w = img.naturalWidth;
+        let h = img.naturalHeight;
+        const maxSize = 300;
+        if (w > maxSize || h > maxSize) {
+          const ratio = Math.min(maxSize / w, maxSize / h);
+          w = w * ratio;
+          h = h * ratio;
+        }
+        onAddImage(reader.result as string, w, h);
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const handleMergeSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !onMergeFile) return;
+    onMergeFile(file);
+    e.target.value = '';
+  };
 
   const tools: { id: Tool; icon: React.ReactNode; labelKey: string }[] = [
     { id: 'select', icon: <MousePointer2 className="w-4 h-4" />, labelKey: 'toolbar.select' },
@@ -216,8 +255,17 @@ export function Toolbar({
             )}
           </div>
 
-          {/* Row 2: Zoom, Undo/Redo, Download, Clear */}
+          {/* Row 2: Image, Merge, Zoom, Undo/Redo, Download, Clear */}
           <div className="flex items-center justify-center gap-1 flex-wrap">
+            <ToolButton title={t('toolbar.addImage')} onClick={() => imageInputRef.current?.click()}>
+              <Image className="w-4 h-4" />
+            </ToolButton>
+            <ToolButton title={t('toolbar.mergeFile')} onClick={() => mergeInputRef.current?.click()}>
+              <Merge className="w-4 h-4" />
+            </ToolButton>
+
+            <div className="w-px h-6 bg-border mx-1" />
+
             <ToolButton title={t('toolbar.zoomOut')} onClick={onZoomOut}>
               <ZoomOut className="w-4 h-4" />
             </ToolButton>
@@ -261,6 +309,9 @@ export function Toolbar({
             </ToolButton>
           </div>
         </div>
+        {/* Hidden file inputs */}
+        <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageSelect} />
+        <input ref={mergeInputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={handleMergeSelect} />
       </div>
     );
   }
@@ -415,6 +466,16 @@ export function Toolbar({
           </ToolButton>
         </div>
 
+        {/* Image & Merge */}
+        <div className="flex items-center gap-1 border-r border-border pr-2 mr-2">
+          <ToolButton title={t('toolbar.addImage')} onClick={() => imageInputRef.current?.click()}>
+            <Image className="w-4 h-4" />
+          </ToolButton>
+          <ToolButton title={t('toolbar.mergeFile')} onClick={() => mergeInputRef.current?.click()}>
+            <Merge className="w-4 h-4" />
+          </ToolButton>
+        </div>
+
         {/* Actions */}
         <div className="flex items-center gap-1 border-r border-border pr-2 mr-2">
           <Popover>
@@ -439,6 +500,9 @@ export function Toolbar({
           </ToolButton>
         </div>
       </div>
+      {/* Hidden file inputs */}
+      <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageSelect} />
+      <input ref={mergeInputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={handleMergeSelect} />
     </div>
   );
 }
