@@ -602,7 +602,7 @@ export function PDFEditor() {
 
       const pdf = new jsPDF({
         orientation: 'portrait',
-        unit: 'px',
+        unit: 'pt',
         format: 'a4',
       });
 
