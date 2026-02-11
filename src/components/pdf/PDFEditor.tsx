@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useRef, useEffect } from 'react';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { FileUpload } from './FileUpload';
 import { PDFViewer } from './PDFViewer';
 import { Toolbar } from './Toolbar';
@@ -666,13 +667,20 @@ export function PDFEditor() {
     }
   }, [file, clearAll]);
 
+  const [showNewFileConfirm, setShowNewFileConfirm] = useState(false);
+
   const handleNewFile = useCallback(() => {
+    setShowNewFileConfirm(true);
+  }, []);
+
+  const confirmNewFile = useCallback(() => {
     setFile(null);
     setCurrentPage(1);
     setTotalPages(0);
     clearAll();
     signatureImagesRef.current.clear();
     setScreen('file-upload');
+    setShowNewFileConfirm(false);
   }, [clearAll]);
 
   const handleBackToUsers = useCallback(() => {
@@ -807,6 +815,21 @@ export function PDFEditor() {
         onConfirm={handleFileNameConfirm}
         title={pendingDownloadType === 'pdf' ? 'בחר שם ל-PDF' : 'בחר שם לתמונה'}
       />
+
+      <AlertDialog open={showNewFileConfirm} onOpenChange={setShowNewFileConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>פתיחת קובץ חדש</AlertDialogTitle>
+            <AlertDialogDescription>
+              כל העבודה הנוכחית תימחק. האם להמשיך?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-row-reverse gap-2">
+            <AlertDialogAction onClick={confirmNewFile}>כן, המשך</AlertDialogAction>
+            <AlertDialogCancel>ביטול</AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
