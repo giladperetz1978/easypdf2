@@ -64,6 +64,7 @@ export function PDFViewer({
   
   // Track touch start position to differentiate tap vs pan
   const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  const touchHandledRef = useRef(false); // Prevent click after touch
   const TAP_THRESHOLD = 10; // Max movement in pixels to still count as a tap
 
   // Pinch-to-zoom handler on PDF container
@@ -327,9 +328,21 @@ export function PDFViewer({
         >
           <canvas
             ref={canvasRef}
-            onClick={handleCanvasInteraction}
+            onClick={(e) => {
+              // Skip if touch already handled this interaction
+              if (touchHandledRef.current) {
+                touchHandledRef.current = false;
+                return;
+              }
+              handleCanvasInteraction(e);
+            }}
             onTouchStart={handleTouchStart}
-            onTouchEnd={handleCanvasInteraction}
+            onTouchEnd={(e) => {
+              handleCanvasInteraction(e);
+              // Flag to prevent the subsequent click event from duplicating
+              touchHandledRef.current = true;
+              setTimeout(() => { touchHandledRef.current = false; }, 400);
+            }}
             className={cn(
               "cursor-crosshair",
               activeTool === 'select' && "cursor-default",

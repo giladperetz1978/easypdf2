@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { cn } from '@/lib/utils';
+import { useLanguage } from '@/i18n/LanguageContext';
 import type { UserProfile, CustomField } from '@/types/user';
 
 interface TextAutocompleteProps {
@@ -23,6 +24,7 @@ export function TextAutocomplete({
   isSelected,
   placeholder = 'Type here...',
 }: TextAutocompleteProps) {
+  const { direction } = useLanguage();
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [filteredSuggestions, setFilteredSuggestions] = useState<{ label: string; value: string }[]>([]);
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -166,7 +168,7 @@ export function TextAutocomplete({
         style={{
           fontSize: fontSize * scale,
           color: color,
-          direction: 'rtl',
+          direction: direction,
           width: getTextWidth(),
           minWidth: '100px',
           lineHeight: 1.2,
