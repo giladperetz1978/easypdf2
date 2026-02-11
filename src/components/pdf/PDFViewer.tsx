@@ -127,7 +127,7 @@ export function PDFViewer({
         standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/standard_fonts/',
         // Use system fonts for better Hebrew support
         useSystemFonts: true,
-        disableFontFace: true,
+        disableFontFace: false,
       }).promise;
       setPdfDoc(pdf);
       onTotalPagesChange(pdf.numPages);
