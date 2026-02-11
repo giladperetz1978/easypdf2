@@ -257,8 +257,8 @@ export function PDFViewer({
       onAnnotationAdd({
         id: newId,
         type: 'text',
-        x: x - 55,
-        y: y - 10,
+        x: (coords.x - 55) / scale,
+        y: (coords.y - 10) / scale,
         content: '',
         fontSize: toolSettings.fontSize,
         color: toolSettings.textColor,
@@ -284,7 +284,7 @@ export function PDFViewer({
         pageIndex: currentPage,
       });
     } else if (activeTool === 'signature') {
-      onPlaceSignature(x - 70, y - 20);
+      onPlaceSignature((coords.x - 70) / scale, (coords.y - 20) / scale);
     }
   };
 
