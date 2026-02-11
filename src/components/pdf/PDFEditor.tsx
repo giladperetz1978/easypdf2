@@ -121,7 +121,7 @@ export function PDFEditor() {
         cMapPacked: true,
         standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/standard_fonts/',
         useSystemFonts: true,
-        disableFontFace: true,
+        disableFontFace: false,
       }).promise;
       pdfDocRef.current = pdfDoc;
     } catch (err) {
@@ -415,7 +415,7 @@ export function PDFEditor() {
         cMapPacked: true,
         standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/standard_fonts/',
         useSystemFonts: true,
-        disableFontFace: true,
+        disableFontFace: false,
       }).promise;
       
       const firstPage = await pdfDoc.getPage(1);
@@ -485,7 +485,7 @@ export function PDFEditor() {
         cMapPacked: true,
         standardFontDataUrl: 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.0.379/standard_fonts/',
         useSystemFonts: true,
-        disableFontFace: true,
+        disableFontFace: false,
       }).promise;
       
       const page = await pdfDoc.getPage(currentPage);
