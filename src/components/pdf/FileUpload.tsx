@@ -52,9 +52,10 @@ export function FileUpload({ onFileSelect, onBack }: FileUploadProps) {
       onDragOver={handleDragOver}
     >
       {onBack && (
-        <div className={cn("fixed top-4 z-10", direction === 'rtl' ? 'right-4' : 'left-4')}>
-          <Button variant="ghost" size="icon" onClick={onBack}>
-            <BackArrow className="w-5 h-5" />
+        <div className={cn("fixed top-4 z-10 flex items-center gap-1", direction === 'rtl' ? 'right-4' : 'left-4')}>
+          <Button variant="ghost" size="sm" onClick={onBack} className="gap-1.5">
+            <BackArrow className="w-5 h-5 shrink-0" />
+            <span className="text-sm">{t('fileUpload.backToMain')}</span>
           </Button>
         </div>
       )}

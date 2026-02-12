@@ -29,7 +29,8 @@ export const translations: Record<Language, Record<string, string>> = {
     'userSelection.deleteConfirmDescription': 'האם אתה בטוח שברצונך למחוק את {name}? פעולה זו לא ניתנת לביטול.',
     'userSelection.cancel': 'ביטול',
     'userSelection.delete': 'מחק',
-    
+    'userSelection.clickToStart': 'לחץ על המשתמש על מנת להתחיל לערוך',
+
     // User Form
     'userForm.createTitle': 'יצירת משתמש חדש',
     'userForm.editTitle': 'עריכת פרטי משתמש',
@@ -56,7 +57,8 @@ export const translations: Record<Language, Record<string, string>> = {
     'fileUpload.dragAndDrop': 'גרור קובץ PDF לכאן או לחץ לבחירה',
     'fileUpload.selectFile': 'בחר קובץ',
     'fileUpload.changeUser': 'החלף משתמש',
-    
+    'fileUpload.backToMain': 'חזור למסך הראשי',
+
     // Toolbar
     'toolbar.select': 'בחירה',
     'toolbar.text': 'טקסט',
@@ -131,7 +133,8 @@ export const translations: Record<Language, Record<string, string>> = {
     'userSelection.deleteConfirmDescription': 'Are you sure you want to delete {name}? This action cannot be undone.',
     'userSelection.cancel': 'Cancel',
     'userSelection.delete': 'Delete',
-    
+    'userSelection.clickToStart': 'Click on a user to start editing',
+
     // User Form
     'userForm.createTitle': 'Create New User',
     'userForm.editTitle': 'Edit User Details',
@@ -158,7 +161,8 @@ export const translations: Record<Language, Record<string, string>> = {
     'fileUpload.dragAndDrop': 'Drag a PDF file here or click to select',
     'fileUpload.selectFile': 'Select File',
     'fileUpload.changeUser': 'Change User',
-    
+    'fileUpload.backToMain': 'Back to main screen',
+
     // Toolbar
     'toolbar.select': 'Select',
     'toolbar.text': 'Text',
@@ -233,7 +237,8 @@ export const translations: Record<Language, Record<string, string>> = {
     'userSelection.deleteConfirmDescription': 'Вы уверены, что хотите удалить {name}? Это действие нельзя отменить.',
     'userSelection.cancel': 'Отмена',
     'userSelection.delete': 'Удалить',
-    
+    'userSelection.clickToStart': 'Нажмите на пользователя, чтобы начать редактирование',
+
     // User Form
     'userForm.createTitle': 'Создать нового пользователя',
     'userForm.editTitle': 'Редактировать данные пользователя',
@@ -260,7 +265,8 @@ export const translations: Record<Language, Record<string, string>> = {
     'fileUpload.dragAndDrop': 'Перетащите PDF файл сюда или нажмите для выбора',
     'fileUpload.selectFile': 'Выбрать файл',
     'fileUpload.changeUser': 'Сменить пользователя',
-    
+    'fileUpload.backToMain': 'Вернуться на главный экран',
+
     // Toolbar
     'toolbar.select': 'Выбор',
     'toolbar.text': 'Текст',
@@ -335,7 +341,8 @@ export const translations: Record<Language, Record<string, string>> = {
     'userSelection.deleteConfirmDescription': 'Êtes-vous sûr de vouloir supprimer {name}? Cette action est irréversible.',
     'userSelection.cancel': 'Annuler',
     'userSelection.delete': 'Supprimer',
-    
+    'userSelection.clickToStart': 'Cliquez sur un utilisateur pour commencer à modifier',
+
     // User Form
     'userForm.createTitle': 'Créer un nouvel utilisateur',
     'userForm.editTitle': 'Modifier les détails de l\'utilisateur',
@@ -362,7 +369,8 @@ export const translations: Record<Language, Record<string, string>> = {
     'fileUpload.dragAndDrop': 'Glissez un fichier PDF ici ou cliquez pour sélectionner',
     'fileUpload.selectFile': 'Sélectionner un fichier',
     'fileUpload.changeUser': 'Changer d\'utilisateur',
-    
+    'fileUpload.backToMain': 'Retour à l\'écran principal',
+
     // Toolbar
     'toolbar.select': 'Sélectionner',
     'toolbar.text': 'Texte',
@@ -437,7 +445,8 @@ export const translations: Record<Language, Record<string, string>> = {
     'userSelection.deleteConfirmDescription': '您确定要删除{name}吗？此操作无法撤销。',
     'userSelection.cancel': '取消',
     'userSelection.delete': '删除',
-    
+    'userSelection.clickToStart': '点击用户开始编辑',
+
     // User Form
     'userForm.createTitle': '创建新用户',
     'userForm.editTitle': '编辑用户详情',
@@ -464,7 +473,8 @@ export const translations: Record<Language, Record<string, string>> = {
     'fileUpload.dragAndDrop': '将PDF文件拖到此处或点击选择',
     'fileUpload.selectFile': '选择文件',
     'fileUpload.changeUser': '切换用户',
-    
+    'fileUpload.backToMain': '返回主界面',
+
     // Toolbar
     'toolbar.select': '选择',
     'toolbar.text': '文本',

@@ -4,6 +4,15 @@ import { Card } from '@/components/ui/card';
 import type { UserProfile } from '@/types/user';
 import { MAX_USERS } from '@/types/user';
 import { useLanguage } from '@/i18n/LanguageContext';
+import { languages, type Language } from '@/i18n/translations';
+import { cn } from '@/lib/utils';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -35,23 +44,54 @@ export function UserSelectionScreen({
   onGuestEntry,
   canAddMore,
 }: UserSelectionScreenProps) {
-  const { t } = useLanguage();
+  const { t, language, setLanguage, direction } = useLanguage();
 
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
-      <div className="w-full max-w-md space-y-6">
+    <div className="min-h-screen relative flex flex-col items-center justify-center p-4 overflow-hidden">
+      {/* Language dropdown - change language if user was confused on first screen */}
+      {language && (
+        <div className={cn("fixed top-4 z-20 w-44", direction === 'rtl' ? 'left-4' : 'right-4')}>
+          <Select value={language} onValueChange={(v) => setLanguage(v as Language)}>
+            <SelectTrigger className="bg-white/80 backdrop-blur-sm border-white/60">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {languages.map((lang) => (
+                <SelectItem key={lang.code} value={lang.code}>
+                  <span className="flex items-center gap-2">
+                    <span>{lang.flag}</span>
+                    <span>{lang.nativeName}</span>
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
+      {/* Translucent multicolor gradient background */}
+      <div className="absolute inset-0 bg-gradient-to-br from-blue-300/25 via-violet-300/20 via-fuchsia-300/20 via-amber-300/25 to-emerald-300/25" aria-hidden />
+      <div className="absolute inset-0 bg-gradient-to-tl from-cyan-300/20 via-rose-300/15 to-indigo-300/20" aria-hidden />
+      <div className="absolute inset-0 bg-background/40 backdrop-blur-sm" aria-hidden />
+
+      <div className="relative z-10 w-full max-w-md space-y-6">
         <div className="text-center space-y-2">
-          <h1 className="text-2xl font-bold text-foreground">{t('userSelection.title')}</h1>
+          <h1 className="text-2xl font-bold text-foreground drop-shadow-sm">{t('userSelection.title')}</h1>
           <p className="text-muted-foreground text-sm">
             {t('userSelection.subtitle')} ({users.length}/{MAX_USERS})
           </p>
+          {users.length > 0 && (
+            <p className="text-muted-foreground/90 text-sm italic">
+              {t('userSelection.clickToStart')}
+            </p>
+          )}
         </div>
 
         <div className="space-y-3">
           {users.map((user) => (
             <Card
               key={user.id}
-              className="p-4 hover:bg-accent/50 transition-colors"
+              className="p-4 hover:bg-accent/50 transition-colors bg-white/70 backdrop-blur-sm border-white/50"
             >
               <div className="flex items-center gap-4">
                 <div 
@@ -121,7 +161,7 @@ export function UserSelectionScreen({
           {canAddMore && (
             <Button
               variant="outline"
-              className="w-full h-16 border-dashed"
+              className="w-full h-16 border-dashed bg-white/60 backdrop-blur-sm border-white/70 hover:bg-white/80"
               onClick={onCreateUser}
             >
               <Plus className="w-5 h-5 ml-2" />
@@ -132,7 +172,7 @@ export function UserSelectionScreen({
           {/* Guest Entry Button */}
           <Button
             variant="ghost"
-            className="w-full h-14 text-muted-foreground hover:text-foreground"
+            className="w-full h-14 text-muted-foreground hover:text-foreground bg-white/50 backdrop-blur-sm hover:bg-white/70"
             onClick={onGuestEntry}
           >
             <UserCircle className="w-5 h-5 ml-2" />
