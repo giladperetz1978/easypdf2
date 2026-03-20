@@ -28,6 +28,8 @@ import { useLanguage } from '@/i18n/LanguageContext';
 import { useIsMobile } from '@/hooks/use-mobile';
 import type { Tool } from '@/types/pdf';
 
+type ZoomMode = 'fit-width' | 'fit-page' | 'actual';
+
 interface ToolbarProps {
   activeTool: Tool;
   onToolChange: (tool: Tool) => void;
@@ -45,6 +47,9 @@ interface ToolbarProps {
   onDownloadImage: () => void;
   onClearAll: () => void;
   scale: number;
+  zoomPercent: number;
+  zoomMode: ZoomMode;
+  onZoomModeChange: (mode: ZoomMode) => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onUndo: () => void;
@@ -78,6 +83,9 @@ export function Toolbar({
   onDownloadImage,
   onClearAll,
   scale,
+  zoomPercent,
+  zoomMode,
+  onZoomModeChange,
   onZoomIn,
   onZoomOut,
   onUndo,
@@ -272,11 +280,40 @@ export function Toolbar({
 
             <div className="w-px h-6 bg-border mx-1" />
 
+            <div className="flex items-center gap-1">
+              <Button
+                variant={zoomMode === 'fit-width' ? 'default' : 'ghost'}
+                size="sm"
+                className="text-[10px] h-7 px-2"
+                onClick={() => onZoomModeChange('fit-width')}
+              >
+                {t('toolbar.fitWidth')}
+              </Button>
+              <Button
+                variant={zoomMode === 'fit-page' ? 'default' : 'ghost'}
+                size="sm"
+                className="text-[10px] h-7 px-2"
+                onClick={() => onZoomModeChange('fit-page')}
+              >
+                {t('toolbar.fitPage')}
+              </Button>
+              <Button
+                variant={zoomMode === 'actual' ? 'default' : 'ghost'}
+                size="sm"
+                className="text-[10px] h-7 px-2"
+                onClick={() => onZoomModeChange('actual')}
+              >
+                {t('toolbar.actualSize')}
+              </Button>
+            </div>
+
+            <div className="w-px h-6 bg-border mx-1" />
+
             <ToolButton title={t('toolbar.zoomOut')} onClick={onZoomOut}>
               <ZoomOut className="w-4 h-4" />
             </ToolButton>
             <span className="text-xs text-muted-foreground min-w-[2.5rem] text-center">
-              {Math.round(scale * 100)}%
+              {zoomPercent}%
             </span>
             <ToolButton title={t('toolbar.zoomIn')} onClick={onZoomIn}>
               <ZoomIn className="w-4 h-4" />
@@ -474,11 +511,38 @@ export function Toolbar({
 
         {/* Zoom Controls */}
         <div className="flex items-center gap-1 border-r border-border pr-2 mr-2">
+          <Button
+            variant={zoomMode === 'fit-width' ? 'default' : 'ghost'}
+            size="sm"
+            className="text-[11px] h-8 px-2"
+            onClick={() => onZoomModeChange('fit-width')}
+          >
+            {t('toolbar.fitWidth')}
+          </Button>
+          <Button
+            variant={zoomMode === 'fit-page' ? 'default' : 'ghost'}
+            size="sm"
+            className="text-[11px] h-8 px-2"
+            onClick={() => onZoomModeChange('fit-page')}
+          >
+            {t('toolbar.fitPage')}
+          </Button>
+          <Button
+            variant={zoomMode === 'actual' ? 'default' : 'ghost'}
+            size="sm"
+            className="text-[11px] h-8 px-2"
+            onClick={() => onZoomModeChange('actual')}
+          >
+            {t('toolbar.actualSize')}
+          </Button>
+
+          <div className="w-px h-6 bg-border mx-1" />
+
           <ToolButton title={t('toolbar.zoomOut')} onClick={onZoomOut}>
             <ZoomOut className="w-4 h-4" />
           </ToolButton>
           <span className="text-xs text-muted-foreground min-w-[3rem] text-center">
-            {Math.round(scale * 100)}%
+            {zoomPercent}%
           </span>
           <ToolButton title={t('toolbar.zoomIn')} onClick={onZoomIn}>
             <ZoomIn className="w-4 h-4" />

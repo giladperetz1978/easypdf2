@@ -87,6 +87,9 @@ export const translations: Record<Language, Record<string, string>> = {
     'toolbar.newFile': 'קובץ חדש',
     'toolbar.addImage': 'הוסף תמונה',
     'toolbar.mergeFile': 'מיזוג קובץ',
+    'toolbar.fitWidth': 'התאם לרוחב',
+    'toolbar.fitPage': 'התאם לעמוד',
+    'toolbar.actualSize': 'גודל אמיתי',
     
     // Auto-fill Dialog
     'autoFill.title': 'מילוי אוטומטי',
@@ -191,6 +194,9 @@ export const translations: Record<Language, Record<string, string>> = {
     'toolbar.newFile': 'New File',
     'toolbar.addImage': 'Add Image',
     'toolbar.mergeFile': 'Merge File',
+    'toolbar.fitWidth': 'Fit Width',
+    'toolbar.fitPage': 'Fit Page',
+    'toolbar.actualSize': 'Actual Size',
     
     // Auto-fill Dialog
     'autoFill.title': 'Auto-fill',

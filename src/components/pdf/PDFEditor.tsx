@@ -24,6 +24,14 @@ import { downloadPDF, downloadImage } from '@/utils/fileDownload';
 import type { UserProfile } from '@/types/user';
 
 type Screen = 'splash' | 'language' | 'user-selection' | 'user-form' | 'file-upload' | 'editor';
+type ZoomMode = 'fit-width' | 'fit-page' | 'actual';
+
+const MIN_SCALE = 0.25;
+const MAX_SCALE = 3;
+
+function clampScale(value: number) {
+  return Math.min(MAX_SCALE, Math.max(MIN_SCALE, value));
+}
 
 export function PDFEditor() {
   const { isLanguageSelected, t } = useLanguage();
@@ -43,7 +51,9 @@ export function PDFEditor() {
   const [file, setFile] = useState<File | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
-  const [scale, setScale] = useState(1);
+  const [zoomMode, setZoomMode] = useState<ZoomMode>('fit-width');
+  const [fitScales, setFitScales] = useState({ fitWidth: 1, fitPage: 1 });
+  const [userZoomFactor, setUserZoomFactor] = useState(1);
   const [signatureModalOpen, setSignatureModalOpen] = useState(false);
   const [pendingSignaturePos, setPendingSignaturePos] = useState<{x: number, y: number} | null>(null);
   const signatureImagesRef = useRef<Map<string, HTMLImageElement>>(new Map());
@@ -59,6 +69,24 @@ export function PDFEditor() {
   const { savedSignature, saveSignature, deleteSignature, hasSignature } = useSavedSignature();
   const { detectFields, isDetecting } = useAIFieldDetection();
   const pdfDocRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
+
+  const computeFitScales = useCallback((pageWidth: number, pageHeight: number) => {
+    const viewportWidth = Math.max(320, window.innerWidth - 48);
+    const viewportHeight = Math.max(240, window.innerHeight * 0.7);
+
+    const fitWidth = clampScale((viewportWidth / pageWidth) * 0.98);
+    const fitPage = clampScale(Math.min(viewportWidth / pageWidth, viewportHeight / pageHeight) * 0.98);
+
+    return { fitWidth, fitPage };
+  }, []);
+
+  const getBaseScaleForMode = useCallback((mode: ZoomMode) => {
+    if (mode === 'fit-page') return fitScales.fitPage;
+    if (mode === 'fit-width') return fitScales.fitWidth;
+    return 1;
+  }, [fitScales]);
+
+  const scale = clampScale(getBaseScaleForMode(zoomMode) * userZoomFactor);
 
   const handleSplashComplete = useCallback(() => {
     // After splash, check if language is selected
@@ -124,13 +152,19 @@ export function PDFEditor() {
         disableFontFace: false,
       }).promise;
       pdfDocRef.current = pdfDoc;
+
+      const firstPage = await pdfDoc.getPage(1);
+      const firstViewport = firstPage.getViewport({ scale: 1 });
+      setFitScales(computeFitScales(firstViewport.width, firstViewport.height));
+      setZoomMode('fit-width');
+      setUserZoomFactor(1);
     } catch (err) {
       console.error('Error loading PDF:', err);
     }
     
     // Go directly to editor (auto-fill removed)
     setScreen('editor');
-  }, []);
+  }, [computeFitScales]);
 
   const handleAutoFillConfirm = useCallback(async () => {
     if (!selectedUser || !pdfDocRef.current) {
@@ -659,13 +693,16 @@ export function PDFEditor() {
       signatureImagesRef.current.clear();
       setFile(mergedFile);
       setCurrentPage(1);
+      setFitScales(computeFitScales(firstVpBase.width, firstVpBase.height));
+      setZoomMode('fit-width');
+      setUserZoomFactor(1);
       
       toast.success(`מוזג בהצלחה! ${originalPdfDoc.numPages + mergePdfDoc.numPages} עמודים`);
     } catch (err) {
       console.error('Merge error:', err);
       toast.error('שגיאה במיזוג קבצים');
     }
-  }, [file, clearAll]);
+  }, [file, clearAll, computeFitScales]);
 
   const [showNewFileConfirm, setShowNewFileConfirm] = useState(false);
 
@@ -677,6 +714,9 @@ export function PDFEditor() {
     setFile(null);
     setCurrentPage(1);
     setTotalPages(0);
+    setFitScales({ fitWidth: 1, fitPage: 1 });
+    setZoomMode('fit-width');
+    setUserZoomFactor(1);
     clearAll();
     signatureImagesRef.current.clear();
     setScreen('file-upload');
@@ -687,11 +727,31 @@ export function PDFEditor() {
     setFile(null);
     setCurrentPage(1);
     setTotalPages(0);
+    setFitScales({ fitWidth: 1, fitPage: 1 });
+    setZoomMode('fit-width');
+    setUserZoomFactor(1);
     clearAll();
     signatureImagesRef.current.clear();
     setSelectedUser(null);
     setScreen('user-selection');
   }, [clearAll]);
+
+  const handleZoomModeChange = useCallback((mode: ZoomMode) => {
+    setZoomMode(mode);
+    setUserZoomFactor(1);
+  }, []);
+
+  const handleZoomStep = useCallback((delta: number) => {
+    const targetScale = clampScale(scale + delta);
+    const base = getBaseScaleForMode(zoomMode);
+    setUserZoomFactor(targetScale / base);
+  }, [scale, getBaseScaleForMode, zoomMode]);
+
+  const handleScaleChange = useCallback((nextScale: number) => {
+    const clamped = clampScale(nextScale);
+    const base = getBaseScaleForMode(zoomMode);
+    setUserZoomFactor(clamped / base);
+  }, [getBaseScaleForMode, zoomMode]);
 
   // Render based on current screen
   if (screen === 'splash') {
@@ -767,8 +827,11 @@ export function PDFEditor() {
         onDownloadImage={handleDownloadImage}
         onClearAll={() => { clearAll(); toast.success('כל ההערות נמחקו'); }}
         scale={scale}
-        onZoomIn={() => setScale(s => Math.min(3, s + 0.25))}
-        onZoomOut={() => setScale(s => Math.max(0.5, s - 0.25))}
+        zoomPercent={Math.round(userZoomFactor * 100)}
+        zoomMode={zoomMode}
+        onZoomModeChange={handleZoomModeChange}
+        onZoomIn={() => handleZoomStep(0.25)}
+        onZoomOut={() => handleZoomStep(-0.25)}
         onUndo={undo}
         onRedo={redo}
         canUndo={canUndo}
@@ -788,7 +851,7 @@ export function PDFEditor() {
         totalPages={totalPages}
         onTotalPagesChange={setTotalPages}
         scale={scale}
-        onScaleChange={setScale}
+        onScaleChange={handleScaleChange}
         annotations={annotations}
         onAnnotationAdd={addAnnotation}
         onAnnotationUpdate={updateAnnotation}
