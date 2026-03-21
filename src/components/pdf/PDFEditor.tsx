@@ -138,7 +138,7 @@ export function PDFEditor() {
     if (key.includes('first') || key.includes('given') || key.includes('שם פרטי') || key === 'פרטי') return user.firstName;
     if (key.includes('last') || key.includes('family') || key.includes('surname') || key.includes('שם משפחה') || key === 'משפחה') return user.lastName;
     if (compactKey.includes('אני החתום מטה') || compactKey.includes('החתום מטה') || compactKey.includes('אני החמ') || compactKey.includes('החמ') || key.includes('full') || key.includes('שם מלא') || key === 'name' || (key.includes('שם') && !key.includes('פרטי') && !key.includes('משפחה') && !key.includes('בוחן') && !key.includes('רישיון'))) return `${user.firstName} ${user.lastName}`.trim();
-    if (key.includes('id') || key.includes('identity') || key.includes('תז') || key.includes('ת.ז') || key.includes('תעודת') || key.includes("מס' ת") || key.includes('מספר ת')) return user.idNumber;
+    if (key.includes('id') || key.includes('identity') || key.includes('תז') || key.includes('ת.ז') || key.includes('תעודת') || key.includes('זהות') || key.includes("מס' ת") || key.includes('מספר ת')) return user.idNumber;
     if (key.includes('phone') || key.includes('mobile') || key.includes('tel') || key.includes('טלפון') || key.includes('נייד')) return user.phone;
     if (key.includes('mail') || key.includes('email') || key.includes('אימייל') || key.includes('מייל') || key.includes('דוא"ל')) return user.email;
     if (key.includes('address') || key.includes('street') || key.includes('כתובת') && !key.includes('מייל')) return user.address;
@@ -167,6 +167,8 @@ export function PDFEditor() {
 
     interface TItem { str: string; x: number; y: number; width: number; height: number; }
     interface TLine { y: number; items: TItem[]; }
+    interface DrawnCell { x: number; y: number; w: number; h: number; }
+    interface CellInfo { cell: DrawnCell; text: string; isLabel: boolean; isEmpty: boolean; }
 
     for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum += 1) {
       const page = await pdfDoc.getPage(pageNum);
@@ -246,7 +248,9 @@ export function PDFEditor() {
               : (normalizedLabel.includes('חתום מטה') || normalizedLabel.includes('החמ'))
                 ? 'undersigned-name'
                 : normalizedLabel;
-        const semanticKey = `sem:${pageNum}:${semanticLabel}:${Math.round(adjustedX / 28)}:${Math.round(adjustedY / 18)}`;
+        const semanticKey = semanticLabel === 'signature'
+          ? `sem:${pageNum}:signature:row${Math.round(adjustedY / 22)}`
+          : `sem:${pageNum}:${semanticLabel}:${Math.round(adjustedX / 28)}:${Math.round(adjustedY / 18)}`;
         if (semanticSeen.has(semanticKey)) return;
 
         const key = `flat:${pageNum}:${Math.round(adjustedX)}:${Math.round(adjustedY)}:${Math.round(adjustedW)}:${Math.round(adjustedH)}`;
@@ -276,6 +280,141 @@ export function PDFEditor() {
           && !/[.,]/.test(s)
           && !/^(אני|לא|על|ידי|של|עם|כי)\b/.test(s);
       };
+
+      // Operator-based table detection (vector lines/rectangles), inspired by lattice extractors.
+      // This runs once per page and then suppresses the weaker header-only Strategy C.
+      const allPageItems = lines.flatMap(l => l.items);
+      let vectorTableDetected = false;
+      try {
+        const opList = await page.getOperatorList();
+        const { fnArray, argsArray } = opList;
+        const rawCells: DrawnCell[] = [];
+        const hSegs: { x1: number; x2: number; y: number }[] = [];
+        const vSegs: { y1: number; y2: number; x: number }[] = [];
+
+        let cx = 0;
+        let cy = 0;
+        for (let i = 0; i < fnArray.length; i++) {
+          const op = fnArray[i];
+          const args = argsArray[i] as number[];
+          if (op === pdfjsLib.OPS.rectangle) {
+            const [rx, ry, rw, rh] = args;
+            const aw = Math.abs(rw);
+            const ah = Math.abs(rh);
+            if (aw >= 20 && ah >= 10 && aw < viewport.width * 0.9 && ah < vh * 0.4) {
+              const x = rw >= 0 ? rx : rx + rw;
+              const topPdf = rh >= 0 ? ry + rh : ry;
+              rawCells.push({ x, y: Math.max(0, vh - topPdf), w: aw, h: ah });
+            }
+          } else if (op === pdfjsLib.OPS.moveTo) {
+            cx = args[0];
+            cy = args[1];
+          } else if (op === pdfjsLib.OPS.lineTo) {
+            const nx = args[0];
+            const ny = args[1];
+            const dx = Math.abs(nx - cx);
+            const dy = Math.abs(ny - cy);
+            if (dy < 2 && dx > 16) hSegs.push({ x1: Math.min(cx, nx), x2: Math.max(cx, nx), y: (cy + ny) / 2 });
+            if (dx < 2 && dy > 12) vSegs.push({ y1: Math.min(cy, ny), y2: Math.max(cy, ny), x: (cx + nx) / 2 });
+            cx = nx;
+            cy = ny;
+          }
+        }
+
+        const clusterValues = (vals: number[], tol: number) => {
+          const sorted = [...vals].sort((a, b) => a - b);
+          const clusters: number[] = [];
+          let group: number[] = [];
+          for (const v of sorted) {
+            if (!group.length || Math.abs(v - group[group.length - 1]) <= tol) {
+              group.push(v);
+            } else {
+              clusters.push(group.reduce((a, b) => a + b, 0) / group.length);
+              group = [v];
+            }
+          }
+          if (group.length) clusters.push(group.reduce((a, b) => a + b, 0) / group.length);
+          return clusters;
+        };
+
+        if (rawCells.length < 2 && hSegs.length >= 2 && vSegs.length >= 2) {
+          const xs = clusterValues(vSegs.map(s => s.x), 3);
+          const ys = clusterValues(hSegs.map(s => s.y), 3);
+          for (let yi = 0; yi < ys.length - 1; yi++) {
+            for (let xi = 0; xi < xs.length - 1; xi++) {
+              const w = xs[xi + 1] - xs[xi];
+              const h = ys[yi + 1] - ys[yi];
+              if (w >= 20 && h >= 10) {
+                rawCells.push({ x: xs[xi], y: Math.max(0, vh - ys[yi + 1]), w, h });
+              }
+            }
+          }
+        }
+
+        if (rawCells.length >= 2) {
+          vectorTableDetected = true;
+
+          const isInCell = (it: TItem, c: DrawnCell) => {
+            const mx = it.x + it.width / 2;
+            const my = vh - it.y - it.height / 2;
+            return mx >= c.x - 4 && mx <= c.x + c.w + 4 && my >= c.y - 4 && my <= c.y + c.h + 4;
+          };
+
+          const cellInfos: CellInfo[] = rawCells.map((cell) => {
+            const inside = allPageItems.filter(it => isInCell(it, cell));
+            const text = inside.map(i => i.str).join(' ').replace(/\s+/g, ' ').trim();
+            const isEmpty = text.length < 2;
+            return {
+              cell,
+              text,
+              isLabel: !isEmpty && isLikelyFieldLabelToken(text),
+              isEmpty,
+            };
+          });
+
+          for (const info of cellInfos) {
+            if (!info.isLabel) continue;
+            const label = info.text;
+            const source = info.cell;
+            const rtl = /[\u0590-\u08FF]/.test(label);
+
+            const rowEmpty = cellInfos.filter(c => c.isEmpty).filter(c => {
+              const overlapY = Math.min(source.y + source.h, c.cell.y + c.cell.h) - Math.max(source.y, c.cell.y);
+              return overlapY >= Math.min(source.h, c.cell.h) * 0.4;
+            });
+
+            const left = rowEmpty
+              .filter(c => c.cell.x + c.cell.w <= source.x + 6)
+              .sort((a, b) => (b.cell.x + b.cell.w) - (a.cell.x + a.cell.w))[0];
+            const right = rowEmpty
+              .filter(c => c.cell.x >= source.x + source.w - 6)
+              .sort((a, b) => a.cell.x - b.cell.x)[0];
+            const below = cellInfos
+              .filter(c => c.isEmpty)
+              .filter(c => {
+                const yGap = c.cell.y - (source.y + source.h);
+                const overlapX = Math.min(source.x + source.w, c.cell.x + c.cell.w) - Math.max(source.x, c.cell.x);
+                return yGap >= -6 && yGap <= 34 && overlapX >= Math.min(source.w, c.cell.w) * 0.4;
+              })
+              .sort((a, b) => a.cell.y - b.cell.y)[0];
+
+            const target = rtl ? (left ?? below ?? right) : (right ?? below ?? left);
+            if (target) {
+              const pad = 3;
+              pushField(
+                target.cell.x + pad,
+                target.cell.y + pad,
+                Math.max(24, target.cell.w - pad * 2),
+                Math.max(12, target.cell.h - pad * 2),
+                label,
+                'cell',
+              );
+            }
+          }
+        }
+      } catch {
+        // Ignore operator parsing failures and continue with text-based strategies.
+      }
 
       for (const line of lines) {
         const items = line.items;
@@ -432,7 +571,7 @@ export function PDFEditor() {
         // ── Strategy C: column-header rows (3+ label items, any script/language) ──
         // Detects table-style forms where a row of labels sits above blank cells.
         // Guard: only short labels (≤ 20 chars) that look like field names, not body text.
-        if (!hasUnderscores && items.length >= 3) {
+        if (!hasUnderscores && !vectorTableDetected && items.length >= 3) {
           const allLabels = items.every(it => {
             const s = it.str.trim();
             return isLikelyLabelToken(s)
