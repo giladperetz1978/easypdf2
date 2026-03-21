@@ -15,6 +15,7 @@ import {
   FilePlus,
   Image,
   Merge,
+  Eraser,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -46,6 +47,12 @@ interface ToolbarProps {
   onDownloadPDF: () => void;
   onDownloadImage: () => void;
   onClearAll: () => void;
+  hasAutoFilledFields?: boolean;
+  onClearAutoFilledFields?: () => void;
+  hasDetectedFields?: boolean;
+  onFillDetectedFields?: () => void;
+  onCreateManualDetectedFields?: () => void;
+  onSelectUserForFields?: () => void;
   scale: number;
   zoomPercent: number;
   zoomMode: ZoomMode;
@@ -82,6 +89,12 @@ export function Toolbar({
   onDownloadPDF,
   onDownloadImage,
   onClearAll,
+  hasAutoFilledFields,
+  onClearAutoFilledFields,
+  hasDetectedFields,
+  onFillDetectedFields,
+  onCreateManualDetectedFields,
+  onSelectUserForFields,
   scale,
   zoomPercent,
   zoomMode,
@@ -147,7 +160,7 @@ export function Toolbar({
   // Mobile layout: two rows
   if (isMobile) {
     return (
-      <div className="fixed top-[50px] left-2 right-2 z-50 animate-fade-in">
+      <div data-pdf-toolbar-root className="fixed top-[50px] left-2 right-2 z-50 animate-fade-in">
         <div className="flex flex-col gap-1 px-2 py-2 bg-toolbar border border-toolbar-border rounded-lg toolbar-shadow">
           {/* Row 1: Tools + New File */}
           <div className="flex items-center justify-center gap-1 flex-wrap">
@@ -347,6 +360,26 @@ export function Toolbar({
                 </div>
               </PopoverContent>
             </Popover>
+            {hasDetectedFields && onFillDetectedFields && (
+              <Button variant="ghost" size="sm" className="text-xs h-8 px-2" onClick={onFillDetectedFields}>
+                {t('toolbar.fillFields')}
+              </Button>
+            )}
+            {hasDetectedFields && onCreateManualDetectedFields && (
+              <Button variant="ghost" size="sm" className="text-xs h-8 px-2" onClick={onCreateManualDetectedFields}>
+                {t('toolbar.manualFields')}
+              </Button>
+            )}
+            {hasDetectedFields && onSelectUserForFields && (
+              <Button variant="ghost" size="sm" className="text-xs h-8 px-2" onClick={onSelectUserForFields}>
+                {t('toolbar.selectUser')}
+              </Button>
+            )}
+            {hasAutoFilledFields && onClearAutoFilledFields && (
+              <ToolButton title={t('toolbar.manualEdit')} onClick={onClearAutoFilledFields}>
+                <Eraser className="w-4 h-4" />
+              </ToolButton>
+            )}
             <ToolButton title={t('toolbar.clearAll')} onClick={onClearAll}>
               <Trash2 className="w-4 h-4" />
             </ToolButton>
@@ -384,7 +417,7 @@ export function Toolbar({
 
   // Desktop layout
   return (
-    <div className="fixed top-4 left-4 right-4 z-50 animate-fade-in overflow-x-auto">
+    <div data-pdf-toolbar-root className="fixed top-4 left-4 right-4 z-50 animate-fade-in overflow-x-auto">
       <div className="flex items-center gap-1 px-3 py-2 bg-toolbar border border-toolbar-border rounded-lg toolbar-shadow w-max min-w-full justify-center mx-auto">
         {/* New File Button */}
         {onNewFile && (
@@ -588,6 +621,26 @@ export function Toolbar({
               </div>
             </PopoverContent>
           </Popover>
+          {hasDetectedFields && onFillDetectedFields && (
+            <Button variant="ghost" size="sm" className="text-xs h-8 px-3" onClick={onFillDetectedFields}>
+              {t('toolbar.fillFields')}
+            </Button>
+          )}
+          {hasDetectedFields && onCreateManualDetectedFields && (
+            <Button variant="ghost" size="sm" className="text-xs h-8 px-3" onClick={onCreateManualDetectedFields}>
+              {t('toolbar.manualFields')}
+            </Button>
+          )}
+          {hasDetectedFields && onSelectUserForFields && (
+            <Button variant="ghost" size="sm" className="text-xs h-8 px-3" onClick={onSelectUserForFields}>
+              {t('toolbar.selectUser')}
+            </Button>
+          )}
+          {hasAutoFilledFields && onClearAutoFilledFields && (
+            <ToolButton title={t('toolbar.manualEdit')} onClick={onClearAutoFilledFields}>
+              <Eraser className="w-4 h-4" />
+            </ToolButton>
+          )}
           <ToolButton title={t('toolbar.clearAll')} onClick={onClearAll}>
             <Trash2 className="w-4 h-4" />
           </ToolButton>

@@ -4,30 +4,41 @@ import { FileUpload } from './FileUpload';
 import { PDFViewer } from './PDFViewer';
 import { Toolbar } from './Toolbar';
 import { SignatureModal } from './SignatureModal';
-import { LoadingScreen } from './LoadingScreen';
 import { SplashScreen } from './SplashScreen';
 import { FileNameDialog } from './FileNameDialog';
 import { UserSelectionScreen } from '@/components/user/UserSelectionScreen';
 import { UserDetailsForm } from '@/components/user/UserDetailsForm';
-import { AutoFillDialog } from '@/components/user/AutoFillDialog';
 import { LanguageSelectionScreen } from '@/components/LanguageSelectionScreen';
 import { useAnnotations } from '@/hooks/useAnnotations';
 import { useToolSettings } from '@/hooks/useToolSettings';
 import { useSavedSignature } from '@/hooks/useSavedSignature';
 import { useUsers } from '@/hooks/useUsers';
-import { useAIFieldDetection } from '@/hooks/useAIFieldDetection';
 import { useLanguage } from '@/i18n/LanguageContext';
 import { jsPDF } from 'jspdf';
 import * as pdfjsLib from 'pdfjs-dist';
 import { toast } from 'sonner';
 import { downloadPDF, downloadImage } from '@/utils/fileDownload';
 import type { UserProfile } from '@/types/user';
+import { clearLocalErrorLogs, logLocalError, registerGlobalLocalErrorLogging } from '@/utils/localErrorLog';
+import { Capacitor } from '@capacitor/core';
+import { PdfOpen, base64ToFile } from '@/plugins/pdfOpen';
 
 type Screen = 'splash' | 'language' | 'user-selection' | 'user-form' | 'file-upload' | 'editor';
 type ZoomMode = 'fit-width' | 'fit-page' | 'actual';
 
+interface DetectedFormField {
+  pageIndex: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  isSignature: boolean;
+  value: string;
+}
+
 const MIN_SCALE = 0.25;
 const MAX_SCALE = 3;
+const SESSION_DRAFT_KEY = 'pdf-filler-session-draft-v1';
 
 function clampScale(value: number) {
   return Math.min(MAX_SCALE, Math.max(MIN_SCALE, value));
@@ -45,7 +56,6 @@ export function PDFEditor() {
     }
   }, [isLanguageSelected, screen]);
   const [editingUser, setEditingUser] = useState<UserProfile | null>(null);
-  const [showAutoFillDialog, setShowAutoFillDialog] = useState(false);
   const [isGuest, setIsGuest] = useState(false);
   
   const [file, setFile] = useState<File | null>(null);
@@ -62,12 +72,21 @@ export function PDFEditor() {
   const [fileNameDialogOpen, setFileNameDialogOpen] = useState(false);
   const [pendingDownloadType, setPendingDownloadType] = useState<'pdf' | 'image' | null>(null);
   const pendingBlobRef = useRef<Blob | null>(null);
+  const [pendingDraft, setPendingDraft] = useState<{ file: File; annotations: any[]; page: number } | null>(null);
+  const [showDraftRestoreDialog, setShowDraftRestoreDialog] = useState(false);
+  const [showClearLocalDataConfirm, setShowClearLocalDataConfirm] = useState(false);
+  const [externalPendingFile, setExternalPendingFile] = useState<File | null>(null);
+  const [toolbarOffset, setToolbarOffset] = useState(96);
+  const [autoFilledAnnotationIds, setAutoFilledAnnotationIds] = useState<string[]>([]);
+  const [showClearAutoFilledConfirm, setShowClearAutoFilledConfirm] = useState(false);
+  const [detectedFields, setDetectedFields] = useState<DetectedFormField[]>([]);
+  const [showDetectedFieldsConfirm, setShowDetectedFieldsConfirm] = useState(false);
+  const [showNoFieldsDialog, setShowNoFieldsDialog] = useState(false);
 
   const { users, addUser, updateUser, deleteUser, canAddMore } = useUsers();
-  const { annotations, selectedId, setSelectedId, addAnnotation, updateAnnotation, removeAnnotation, clearAll, undo, redo, canUndo, canRedo } = useAnnotations();
+  const { annotations, selectedId, setSelectedId, addAnnotation, updateAnnotation, removeAnnotation, clearAll, replaceAll, undo, redo, canUndo, canRedo } = useAnnotations();
   const { activeTool, setActiveTool, settings, updateSetting } = useToolSettings();
   const { savedSignature, saveSignature, deleteSignature, hasSignature } = useSavedSignature();
-  const { detectFields, isDetecting } = useAIFieldDetection();
   const pdfDocRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
 
   const computeFitScales = useCallback((pageWidth: number, pageHeight: number) => {
@@ -88,6 +107,597 @@ export function PDFEditor() {
 
   const scale = clampScale(getBaseScaleForMode(zoomMode) * userZoomFactor);
 
+  const getTodayFillDate = useCallback(() => {
+    const now = new Date();
+    const dd = String(now.getDate()).padStart(2, '0');
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const yyyy = String(now.getFullYear());
+    return `${dd}/${mm}/${yyyy}`;
+  }, []);
+
+  const isExplicitDateField = useCallback((fieldName: string) => {
+    const normalized = fieldName
+      .toLowerCase()
+      .replace(/[.:/\\_\-]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    // Date is auto-filled only for an exact standalone date label.
+    return normalized === 'date' || normalized === 'תאריך';
+  }, []);
+
+  const getMappedUserValue = useCallback((fieldName: string, user: UserProfile) => {
+    const key = fieldName.toLowerCase();
+    const compactKey = key
+      .replace(/["'`״׳]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (isExplicitDateField(fieldName)) return getTodayFillDate();
+
+    if (key.includes('first') || key.includes('given') || key.includes('שם פרטי') || key === 'פרטי') return user.firstName;
+    if (key.includes('last') || key.includes('family') || key.includes('surname') || key.includes('שם משפחה') || key === 'משפחה') return user.lastName;
+    if (compactKey.includes('אני החתום מטה') || compactKey.includes('החתום מטה') || compactKey.includes('אני החמ') || compactKey.includes('החמ') || key.includes('full') || key.includes('שם מלא') || key === 'name' || (key.includes('שם') && !key.includes('פרטי') && !key.includes('משפחה') && !key.includes('בוחן') && !key.includes('רישיון'))) return `${user.firstName} ${user.lastName}`.trim();
+    if (key.includes('id') || key.includes('identity') || key.includes('תז') || key.includes('ת.ז') || key.includes('תעודת') || key.includes("מס' ת") || key.includes('מספר ת')) return user.idNumber;
+    if (key.includes('phone') || key.includes('mobile') || key.includes('tel') || key.includes('טלפון') || key.includes('נייד')) return user.phone;
+    if (key.includes('mail') || key.includes('email') || key.includes('אימייל') || key.includes('מייל') || key.includes('דוא"ל')) return user.email;
+    if (key.includes('address') || key.includes('street') || key.includes('כתובת') && !key.includes('מייל')) return user.address;
+    if (key.includes('city') || key.includes('town') || key.includes('יישוב') || key.includes('עיר')) return user.city;
+
+    if (user.customFields && user.customFields.length > 0) {
+      const custom = user.customFields.find((f) => f.label && key.includes(f.label.toLowerCase()));
+      if (custom?.value) return custom.value;
+    }
+
+    return '';
+  }, [getTodayFillDate, isExplicitDateField]);
+
+  // Detects fill-in areas in flat PDFs (no AcroForm widgets) via text layer analysis.
+  // Three strategies:
+  //  A – items containing _____ sequences (explicit blanks) – works for any language/PDF
+  //  B – standalone colon-ending label lines (label on right, blank to the left) – RTL & LTR
+  //  C – multiple label-only items on one row (column-header tables, fill area below) – any script
+  const detectFlatPdfFormFields = useCallback(async (
+    pdfDoc: pdfjsLib.PDFDocumentProxy,
+    user?: UserProfile | null,
+  ): Promise<DetectedFormField[]> => {
+    const fields: DetectedFormField[] = [];
+    const seen = new Set<string>();
+    const semanticSeen = new Set<string>();
+
+    interface TItem { str: string; x: number; y: number; width: number; height: number; }
+    interface TLine { y: number; items: TItem[]; }
+
+    for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum += 1) {
+      const page = await pdfDoc.getPage(pageNum);
+      const viewport = page.getViewport({ scale: 1 });
+      const vh = viewport.height;
+      const textContent = await page.getTextContent();
+
+      // Group items by Y baseline (±5 units)
+      const lines: TLine[] = [];
+      for (const raw of textContent.items as any[]) {
+        if (!raw?.str?.trim()) continue;
+        const str = String(raw.str);
+        const x = Number(raw.transform[4]);
+        const y = Number(raw.transform[5]);
+        const w = Number(raw.width) || 0;
+        const h = Number(raw.height) || 12;
+        let placed = false;
+        for (const line of lines) {
+          if (Math.abs(line.y - y) < 5) { line.items.push({ str, x, y, width: w, height: h }); placed = true; break; }
+        }
+        if (!placed) lines.push({ y, items: [{ str, x, y, width: w, height: h }] });
+      }
+      for (const line of lines) line.items.sort((a, b) => a.x - b.x);
+
+      const pushField = (
+        fillX: number,
+        fillY: number,
+        fillW: number,
+        fillH: number,
+        label: string,
+        placement: 'line' | 'cell' = 'line',
+      ) => {
+        const cleanLabel = label.replace(/[_:\s]+$/g, '').replace(/^[_:\s]+/g, '').trim();
+        if (!cleanLabel || fillW < 20 || fillH < 8) return;
+
+        const normalizedLabel = cleanLabel
+          .toLowerCase()
+          .replace(/["'`״׳]/g, '')
+          .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        const hasStrongOverlap = (x: number, y: number, w: number, h: number) => {
+          const right = x + w;
+          const bottom = y + h;
+          for (const existing of fields) {
+            if (existing.pageIndex !== pageNum) continue;
+            const exRight = existing.x + existing.width;
+            const exBottom = existing.y + existing.height;
+            const ix = Math.max(0, Math.min(right, exRight) - Math.max(x, existing.x));
+            const iy = Math.max(0, Math.min(bottom, exBottom) - Math.max(y, existing.y));
+            const intersection = ix * iy;
+            if (intersection <= 0) continue;
+            const minArea = Math.max(1, Math.min(w * h, existing.width * existing.height));
+            if (intersection / minArea >= 0.55) return true;
+
+            const centerDx = Math.abs((x + w / 2) - (existing.x + existing.width / 2));
+            const centerDy = Math.abs((y + h / 2) - (existing.y + existing.height / 2));
+            if (centerDx <= 18 && centerDy <= 10) return true;
+          }
+          return false;
+        };
+
+        // User-calibrated visual alignment for these flat PDFs.
+        const adjustedX = Math.max(0, fillX + (placement === 'cell' ? 8 : 15));
+        const adjustedY = Math.max(0, placement === 'cell' ? fillY + 6 : fillY - 25);
+        const adjustedW = Math.max(24, placement === 'cell' ? fillW - 6 : fillW);
+        const adjustedH = Math.max(12, placement === 'cell' ? fillH + 2 : fillH);
+        // Keep legacy non-table behavior intact; overlap suppression is only for cell/table mode.
+        if (placement === 'cell' && hasStrongOverlap(adjustedX, adjustedY, adjustedW, adjustedH)) return;
+
+        const semanticLabel =
+          normalizedLabel.includes('חתימ') || normalizedLabel.includes('sign')
+            ? 'signature'
+            : (isExplicitDateField(cleanLabel) || normalizedLabel.includes('תאריך') || normalizedLabel.includes('date'))
+              ? 'date'
+              : (normalizedLabel.includes('חתום מטה') || normalizedLabel.includes('החמ'))
+                ? 'undersigned-name'
+                : normalizedLabel;
+        const semanticKey = `sem:${pageNum}:${semanticLabel}:${Math.round(adjustedX / 28)}:${Math.round(adjustedY / 18)}`;
+        if (semanticSeen.has(semanticKey)) return;
+
+        const key = `flat:${pageNum}:${Math.round(adjustedX)}:${Math.round(adjustedY)}:${Math.round(adjustedW)}:${Math.round(adjustedH)}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        semanticSeen.add(semanticKey);
+        const isSignature = cleanLabel.includes('חתימ') || cleanLabel.toLowerCase().includes('sign');
+        const value = user ? getMappedUserValue(cleanLabel, user) : '';
+        fields.push({ pageIndex: pageNum, x: adjustedX, y: adjustedY, width: adjustedW, height: adjustedH, isSignature, value });
+      };
+
+      const isLikelyLabelToken = (value: string) => {
+        const s = value.trim();
+        return s.length >= 2
+          && s.length <= 36
+          && /[\p{L}]/u.test(s)
+          && !s.match(/[!?;،。]$/)
+          && !/^[\d\s\-–—/\\|]+$/.test(s);
+      };
+
+      const isLikelyFieldLabelToken = (value: string) => {
+        const s = value.trim();
+        const words = s.split(/\s+/).filter(Boolean).length;
+        return isLikelyLabelToken(s)
+          && s.length <= 22
+          && words <= 3
+          && !/[.,]/.test(s)
+          && !/^(אני|לא|על|ידי|של|עם|כי)\b/.test(s);
+      };
+
+      for (const line of lines) {
+        const items = line.items;
+        if (!items.length) continue;
+
+        const hasTextInArea = (x: number, yTop: number, w: number, h: number) => {
+          const right = x + w;
+          const bottom = yTop + h;
+          for (const scanLine of lines) {
+            for (const token of scanLine.items) {
+              const tokenX = token.x;
+              const tokenRight = token.x + token.width;
+              const tokenTop = vh - token.y;
+              const tokenBottom = tokenTop + Math.max(10, token.height);
+              const intersects = tokenRight > x && tokenX < right && tokenBottom > yTop && tokenTop < bottom;
+              if (intersects) return true;
+            }
+          }
+          return false;
+        };
+
+        // ── Strategy A: underscore sequences ──────────────────────────────────
+        let hasUnderscores = false;
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i];
+          if (!item.str.match(/_{3,}/)) continue;
+          hasUnderscores = true;
+
+          // Mixed item like "___________:תאריך" or "Name: _______" – label baked into same text item
+          const mixed = item.str.replace(/_{3,}/g, '').replace(/[:|\\s]+/g, '').trim();
+          if (mixed.length >= 2 && /\w/.test(mixed)) {
+            // Use full item width for the blank, label extracted from the non-underscore part
+            pushField(item.x, vh - item.y, Math.max(item.width, 60), Math.max(item.height, 14), mixed);
+            continue;
+          }
+
+          // Pure underscore item – merge consecutive blank items, then find adjacent label
+          let blankX = item.x;
+          let blankEnd = item.x + item.width;
+          let blankH = item.height;
+          let k = i + 1;
+          while (k < items.length && items[k].str.match(/^[_\s]+$/) && items[k].x <= blankEnd + 15) {
+            blankEnd = Math.max(blankEnd, items[k].x + items[k].width);
+            blankH = Math.max(blankH, items[k].height);
+            k++;
+          }
+
+          // Label = nearest non-underscore neighbour (right neighbour preferred for RTL)
+          let label = '';
+          if (k < items.length && !items[k].str.match(/_{3,}/)) {
+            label = items[k].str;
+          } else if (i > 0 && !items[i - 1].str.match(/_{3,}/)) {
+            label = items[i - 1].str;
+          }
+          pushField(blankX, vh - item.y, Math.max(blankEnd - blankX, 60), Math.max(blankH, 14), label);
+        }
+
+        // ── Strategy B: colon-ending label items, any language ───────────────
+        // Works for both RTL (Hebrew/Arabic) and LTR (English/Russian/etc.) forms.
+        // For RTL: label is on the right → fill area is to the left of the label.
+        // For LTR: label is on the left  → fill area is to the right of the label.
+        if (!hasUnderscores) {
+          for (const item of items) {
+            const str = item.str.trim();
+            // Accept colon at end (with optional RTL mark or space)
+            if (!/[:\uFE13\u200f]\s*$/.test(str) && !str.endsWith(':')) continue;
+            const label = str.replace(/[:\uFE13\u200f\s]+$/, '').trim();
+            // Must look like a real label: at least 2 chars containing a letter
+            if (label.length < 2 || !/[\p{L}]/u.test(label)) continue;
+            const isSignatureLabel = label.includes('חתימ') || label.toLowerCase().includes('sign');
+            const preferredW = isSignatureLabel ? 150 : 180;
+            const isRtlLabel = /[\u0590-\u08FF]/.test(label);
+
+            // RTL: label on right side, blank sits just to its left (not to the page edge)
+            const pageW = viewport.width;
+            if (isRtlLabel || item.x > pageW * 0.5) {
+              const availableLeft = item.x - 55;
+              const fillW = Math.min(preferredW, Math.max(40, availableLeft));
+              const fillX = Math.max(55, item.x - fillW - 8);
+              if (fillW >= 40) pushField(fillX, vh - item.y, fillW, Math.max(item.height, 14), label);
+            } else {
+              // LTR: label on left side, blank sits just to its right
+              const labelRight = item.x + item.width;
+              const availableRight = pageW - labelRight - 55;
+              const fillW = Math.min(preferredW, Math.max(40, availableRight));
+              const fillX = labelRight + 8;
+              if (fillW >= 40) pushField(fillX, vh - item.y, fillW, Math.max(item.height, 14), label);
+            }
+          }
+        }
+
+        // ── Strategy D: large gaps between neighbouring text items ───────────
+        // Captures visual blanks where the PDF has no underscores but leaves horizontal empty space.
+        if (!hasUnderscores && items.length >= 2) {
+          const likelyHeaderRow = items.length >= 3 && items.every(it => {
+            const s = it.str.trim();
+            return isLikelyLabelToken(s) && !s.match(/_{3,}/);
+          });
+          if (!likelyHeaderRow) {
+            for (let i = 0; i < items.length - 1; i++) {
+              const left = items[i];
+              const right = items[i + 1];
+              const gapStart = left.x + left.width;
+              const gapEnd = right.x;
+              const gapW = gapEnd - gapStart;
+              if (gapW < 38 || gapW > 260) continue;
+
+              const leftLabel = isLikelyFieldLabelToken(left.str);
+              const rightLabel = isLikelyFieldLabelToken(right.str);
+              if (!leftLabel && !rightLabel) continue;
+
+              const rtlContext = /[\u0590-\u08FF]/.test(left.str) || /[\u0590-\u08FF]/.test(right.str);
+              const chosenLabel = rtlContext ? (rightLabel ? right.str : left.str) : (leftLabel ? left.str : right.str);
+              const fillH = Math.max(14, Math.max(left.height, right.height));
+              pushField(gapStart + 2, vh - left.y, gapW - 4, fillH, chosenLabel);
+            }
+
+            // Disabled broad phrase-gap detection to prevent false positives in paragraph text.
+          }
+        }
+
+        // ── Strategy E: explicit signature/date anchors (works even with table lines) ──
+        if (!hasUnderscores) {
+          for (const item of items) {
+            const raw = item.str.trim();
+            if (!raw) continue;
+            const normalized = raw
+              .toLowerCase()
+              .replace(/["'`״׳]/g, '')
+              .replace(/\s+/g, ' ')
+              .trim();
+
+            const isSignatureAnchor = normalized.includes('חתימ') || normalized.includes('signature') || normalized.includes('sign');
+            const isDateAnchor = normalized.includes('תאריך') || normalized.includes('date');
+            if (!isSignatureAnchor && !isDateAnchor) continue;
+
+            const preferredW = isSignatureAnchor ? 170 : 130;
+            const isRtl = /[\u0590-\u08FF]/.test(raw);
+            const pageW = viewport.width;
+
+            if (isRtl || item.x > pageW * 0.5) {
+              const fillW = Math.min(preferredW, Math.max(48, item.x - 55));
+              const fillX = Math.max(55, item.x - fillW - 10);
+              pushField(fillX, vh - item.y, fillW, Math.max(14, item.height), raw, 'line');
+            } else {
+              const labelRight = item.x + item.width;
+              const fillW = Math.min(preferredW, Math.max(48, pageW - labelRight - 55));
+              const fillX = labelRight + 10;
+              pushField(fillX, vh - item.y, fillW, Math.max(14, item.height), raw, 'line');
+            }
+          }
+        }
+
+        // ── Strategy C: column-header rows (3+ label items, any script/language) ──
+        // Detects table-style forms where a row of labels sits above blank cells.
+        // Guard: only short labels (≤ 20 chars) that look like field names, not body text.
+        if (!hasUnderscores && items.length >= 3) {
+          const allLabels = items.every(it => {
+            const s = it.str.trim();
+            return isLikelyLabelToken(s)
+              && !s.match(/_{3,}/); // not an underscore blank
+          });
+          if (allLabels) {
+            for (let i = 0; i < items.length; i++) {
+              const item = items[i];
+              const label = item.str.replace(/[_:]+/g, '').trim();
+              if (label.length < 2) continue;
+
+              const prev = i > 0 ? items[i - 1] : null;
+              const next = i < items.length - 1 ? items[i + 1] : null;
+              const leftBound = prev
+                ? (prev.x + prev.width + item.x) / 2
+                : Math.max(0, item.x - Math.max(12, item.width * 0.35));
+              const rightBound = next
+                ? (item.x + item.width + next.x) / 2
+                : Math.min(viewport.width, item.x + item.width + Math.max(12, item.width * 0.35));
+
+              const labelTop = vh - item.y;
+              const labelH = Math.max(12, item.height);
+              const columnX = Math.max(0, leftBound + 1);
+              const columnW = Math.max(24, rightBound - leftBound - 2);
+              const columnRight = columnX + columnW;
+              const labelLeftInCell = Math.max(columnX, item.x);
+              const labelRightInCell = Math.min(columnRight, item.x + item.width);
+
+              const isRtlLabel = /[\u0590-\u08FF]/.test(label);
+              const sidePad = 3;
+              let sideX = columnX;
+              let sideW = 0;
+              if (isRtlLabel) {
+                sideX = columnX;
+                sideW = Math.max(0, (labelLeftInCell - sidePad) - columnX);
+              } else {
+                sideX = Math.min(columnRight, labelRightInCell + sidePad);
+                sideW = Math.max(0, columnRight - sideX);
+              }
+              const sideY = labelTop - 1;
+              const sideH = Math.max(14, labelH + 4);
+
+              const belowX = columnX;
+              const belowY = labelTop + labelH + 3;
+              const belowW = columnW;
+              const belowH = Math.max(16, labelH * 1.3);
+
+              const aboveX = columnX;
+              const aboveY = Math.max(0, labelTop - Math.max(17, labelH * 1.45));
+              const aboveW = columnW;
+              const aboveH = Math.max(14, labelH * 1.1);
+
+              // Table logic requested: prefer side, else below, else above, and only in empty areas.
+              if (sideW >= 24 && !hasTextInArea(sideX, sideY, sideW, sideH)) {
+                pushField(sideX, sideY, sideW, sideH, label, 'cell');
+              } else if (!hasTextInArea(belowX, belowY, belowW, belowH)) {
+                pushField(belowX, belowY, belowW, belowH, label, 'cell');
+              } else if (!hasTextInArea(aboveX, aboveY, aboveW, aboveH)) {
+                pushField(aboveX, aboveY, aboveW, aboveH, label, 'cell');
+              } else {
+                // If every candidate zone has some text noise, still keep a field in its natural cell.
+                pushField(belowX, belowY, belowW, belowH, label, 'cell');
+              }
+            }
+          }
+        }
+      }
+    }
+    return fields;
+  }, [getMappedUserValue, isExplicitDateField]);
+
+  const detectPdfFormFields = useCallback(async (pdfDoc: pdfjsLib.PDFDocumentProxy, user?: UserProfile | null) => {
+    const fields: DetectedFormField[] = [];
+    const seen = new Set<string>();
+    for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum += 1) {
+      const page = await pdfDoc.getPage(pageNum);
+      const viewport = page.getViewport({ scale: 1 });
+      const [displayAnnotations, printAnnotations] = await Promise.all([
+        page.getAnnotations({ intent: 'display' }),
+        page.getAnnotations({ intent: 'print' }),
+      ]);
+      const annotationsOnPage = [...displayAnnotations, ...printAnnotations];
+
+      for (const rawAnn of annotationsOnPage as any[]) {
+        const subtype = String(rawAnn?.subtype || '').toLowerCase();
+        const annotationType = Number(rawAnn?.annotationType);
+        const hasFormHints = Boolean(rawAnn?.fieldType || rawAnn?.fieldName || rawAnn?.alternativeText);
+        const isWidget = subtype === 'widget' || annotationType === 20 || hasFormHints;
+        if (!isWidget) continue;
+
+        const rect = rawAnn.rect as number[] | undefined;
+        if (!rect || rect.length < 4) continue;
+
+        const minX = Math.min(rect[0], rect[2]);
+        const maxY = Math.max(rect[1], rect[3]);
+        const width = Math.max(20, Math.abs(rect[2] - rect[0]));
+        const height = Math.max(20, Math.abs(rect[3] - rect[1]));
+        const yTop = viewport.height - maxY;
+
+        const fieldType = String(rawAnn.fieldType || '').toLowerCase();
+        const fieldName = String(rawAnn.fieldName || rawAnn.alternativeText || rawAnn.fieldValue || '').trim();
+        const normalizedFieldName = fieldName.toLowerCase();
+
+        const isSignatureField =
+          fieldType === 'sig' ||
+          normalizedFieldName.includes('sign') ||
+          normalizedFieldName.includes('חתימ') ||
+          normalizedFieldName.includes('signature');
+
+        const value = isSignatureField || !user ? '' : getMappedUserValue(normalizedFieldName, user);
+        const key = `${pageNum}:${Math.round(minX)}:${Math.round(yTop)}:${Math.round(width)}:${Math.round(height)}:${normalizedFieldName}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+
+        fields.push({
+          pageIndex: pageNum,
+          x: minX,
+          y: yTop,
+          width,
+          height,
+          isSignature: isSignatureField,
+          value,
+        });
+      }
+    }
+
+    // If no AcroForm widgets found, fall back to text-layer flat-form detection
+    if (fields.length === 0) {
+      const flatFields = await detectFlatPdfFormFields(pdfDoc, user);
+      fields.push(...flatFields);
+    }
+
+    return fields;
+  }, [getMappedUserValue, detectFlatPdfFormFields]);
+
+  const applyAutoFillFromDetectedFields = useCallback((fields: DetectedFormField[], user: UserProfile) => {
+    const generatedIds: string[] = [];
+    const globalYOffset = 0;
+
+    const estimateTextWidth = (value: string, fontSize: number, minWidth: number) => {
+      const approxCharWidth = fontSize * 0.62;
+      return Math.max(minWidth, Math.ceil(value.length * approxCharWidth) + 12);
+    };
+
+    const getContentDirection = (value: string): 'rtl' | 'ltr' => {
+      if (/[\u0590-\u08FF]/.test(value)) return 'rtl';
+      return 'ltr';
+    };
+
+    const getHorizontalNudge = (value: string) => {
+      const trimmed = value.trim();
+      if (/^\d{2}\/\d{2}\/\d{4}$/.test(trimmed)) return 0;
+      if (/^[\d\s()+\-./]+$/.test(trimmed)) return 8;
+      if (/[A-Za-z]/.test(trimmed) && !/[\u0590-\u08FF]/.test(trimmed)) return 2;
+      if (/[\u0590-\u08FF]/.test(trimmed)) return -50;
+      return 0;
+    };
+
+    fields.forEach((field) => {
+      if (field.isSignature) {
+        if (!user.signature) return;
+        const id = crypto.randomUUID();
+        addAnnotation({
+          id,
+          type: 'signature',
+          x: field.x,
+          y: field.y + globalYOffset,
+          dataUrl: user.signature,
+          width: Math.max(120, field.width),
+          height: Math.max(45, field.height),
+          pageIndex: field.pageIndex,
+        });
+        generatedIds.push(id);
+        return;
+      }
+
+      if (!field.value) return;
+      const id = crypto.randomUUID();
+      const fontSize = Math.min(settings.fontSize, Math.max(10, Math.floor(field.height * 0.7)));
+      const contentIsDate = /^\d{2}\/\d{2}\/\d{4}$/.test(field.value.trim());
+      const contentDirection = getContentDirection(field.value.trim());
+      const annotationWidth = estimateTextWidth(field.value, fontSize, 24);
+      const baseX = contentDirection === 'rtl'
+          ? Math.max(0, field.x + field.width - annotationWidth - 6)
+          : Math.max(0, field.x + 2);
+      const nudgeX = getHorizontalNudge(field.value) + (contentIsDate ? -38 : 0);
+      addAnnotation({
+        id,
+        type: 'text',
+        x: baseX,
+        y: field.y + 2 + globalYOffset,
+        nudgeX,
+        nudgeY: 5,
+        content: field.value,
+        width: annotationWidth,
+        lockWidth: true,
+        direction: contentDirection,
+        fontSize,
+        color: '#000000',
+        pageIndex: field.pageIndex,
+      });
+      generatedIds.push(id);
+    });
+
+    setAutoFilledAnnotationIds(generatedIds);
+    return generatedIds;
+  }, [addAnnotation, settings.fontSize]);
+
+  useEffect(() => {
+    const unregister = registerGlobalLocalErrorLogging();
+    return () => unregister();
+  }, []);
+
+  useEffect(() => {
+    if (screen !== 'editor') return;
+
+    const measure = () => {
+      const el = document.querySelector('[data-pdf-toolbar-root]') as HTMLElement | null;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      setToolbarOffset(Math.ceil(rect.bottom + 8));
+    };
+
+    measure();
+
+    let observer: ResizeObserver | null = null;
+    const el = document.querySelector('[data-pdf-toolbar-root]') as HTMLElement | null;
+    if (el && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => measure());
+      observer.observe(el);
+    }
+
+    window.addEventListener('resize', measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [screen]);
+
+  useEffect(() => {
+    if (!file) return;
+    try {
+      const payload = {
+        signature: {
+          name: file.name,
+          size: file.size,
+          lastModified: file.lastModified,
+        },
+        annotations,
+        currentPage,
+        zoomMode,
+        userZoomFactor,
+        updatedAt: Date.now(),
+      };
+      localStorage.setItem(SESSION_DRAFT_KEY, JSON.stringify(payload));
+    } catch (error) {
+      logLocalError({
+        type: 'manual',
+        message: 'Failed to save local draft',
+        stack: error instanceof Error ? error.stack : undefined,
+        context: 'autosave',
+      });
+    }
+  }, [file, annotations, currentPage, zoomMode, userZoomFactor]);
+
   const handleSplashComplete = useCallback(() => {
     // After splash, check if language is selected
     if (isLanguageSelected) {
@@ -100,14 +710,14 @@ export function PDFEditor() {
   const handleSelectUser = useCallback((user: UserProfile) => {
     setIsGuest(false);
     setSelectedUser(user);
-    setScreen('file-upload');
-  }, []);
+    setScreen(file ? 'editor' : 'file-upload');
+  }, [file]);
 
   const handleGuestEntry = useCallback(() => {
     setIsGuest(true);
     setSelectedUser(null);
-    setScreen('file-upload');
-  }, []);
+    setScreen(file ? 'editor' : 'file-upload');
+  }, [file]);
 
   const handleCreateUser = useCallback(() => {
     setEditingUser(null);
@@ -139,6 +749,37 @@ export function PDFEditor() {
 
   const handleFileSelect = useCallback(async (selectedFile: File) => {
     setFile(selectedFile);
+    setAutoFilledAnnotationIds([]);
+    setDetectedFields([]);
+    setShowDetectedFieldsConfirm(false);
+    setShowNoFieldsDialog(false);
+
+    const draftRaw = localStorage.getItem(SESSION_DRAFT_KEY);
+    if (draftRaw) {
+      try {
+        const draft = JSON.parse(draftRaw);
+        const sameFile =
+          draft?.signature?.name === selectedFile.name &&
+          draft?.signature?.size === selectedFile.size &&
+          draft?.signature?.lastModified === selectedFile.lastModified;
+
+        if (sameFile && Array.isArray(draft.annotations)) {
+          setPendingDraft({
+            file: selectedFile,
+            annotations: draft.annotations,
+            page: typeof draft.currentPage === 'number' ? draft.currentPage : 1,
+          });
+          setShowDraftRestoreDialog(true);
+        }
+      } catch (error) {
+        logLocalError({
+          type: 'manual',
+          message: 'Failed to parse local draft',
+          stack: error instanceof Error ? error.stack : undefined,
+          context: 'draft-parse',
+        });
+      }
+    }
     
     // Load PDF and store reference for text extraction
     try {
@@ -158,137 +799,111 @@ export function PDFEditor() {
       setFitScales(computeFitScales(firstViewport.width, firstViewport.height));
       setZoomMode('fit-width');
       setUserZoomFactor(1);
+
+      const activeUser = selectedUser && !isGuest ? selectedUser : null;
+      const fields = await detectPdfFormFields(pdfDoc, activeUser);
+      const isLikelyXfa = Boolean((pdfDoc as any)?.isPureXfa);
+
+      if (fields.length === 0) {
+        if (isLikelyXfa) {
+          toast.info(t('toast.xfaNotSupported'));
+        }
+        setShowNoFieldsDialog(true);
+      } else {
+        toast.success(t('toast.fieldsDetectedCount', { count: String(fields.length) }));
+        setDetectedFields(fields);
+        if (activeUser) {
+          setShowDetectedFieldsConfirm(true);
+        } else {
+          toast.info(t('toast.formFieldsDetectedNoProfile'));
+        }
+      }
     } catch (err) {
       console.error('Error loading PDF:', err);
+      logLocalError({
+        type: 'manual',
+        message: 'Error loading PDF',
+        stack: err instanceof Error ? err.stack : undefined,
+        context: 'file-select',
+      });
     }
     
     // Go directly to editor (auto-fill removed)
     setScreen('editor');
-  }, [computeFitScales]);
+  }, [computeFitScales, selectedUser, isGuest, detectPdfFormFields, t]);
 
-  const handleAutoFillConfirm = useCallback(async () => {
-    if (!selectedUser || !pdfDocRef.current) {
-      setShowAutoFillDialog(false);
-      setScreen('editor');
-      return;
-    }
+  useEffect(() => {
+    if (!isLanguageSelected || !externalPendingFile) return;
 
-    try {
-      // Extract text from first page
-      const page = await pdfDocRef.current.getPage(1);
-      const textContent = await page.getTextContent();
-      const pdfText = textContent.items
-        .map((item: any) => item.str)
-        .join(' ');
-      
-      const viewport = page.getViewport({ scale: 1 });
-      const pageWidth = viewport.width;
-      const pageHeight = viewport.height;
+    clearAll();
+    signatureImagesRef.current.clear();
 
-      // Use AI to detect fields
-      const detection = await detectFields(pdfText, pageWidth, pageHeight);
-      
-      setShowAutoFillDialog(false);
-      setScreen('editor');
+    void handleFileSelect(externalPendingFile);
+    setExternalPendingFile(null);
+  }, [isLanguageSelected, externalPendingFile, handleFileSelect, clearAll]);
 
-      if (detection && detection.fields.length > 0) {
-        // Map user data to field types
-        const userDataMap: Record<string, string> = {
-          firstName: selectedUser.firstName,
-          lastName: selectedUser.lastName,
-          idNumber: selectedUser.idNumber || '',
-          phone: selectedUser.phone || '',
-          email: selectedUser.email || '', // Always English
-          address: selectedUser.address || '',
-          city: selectedUser.city || '',
-        };
+  useEffect(() => {
+    if (Capacitor.getPlatform() !== 'android') return;
 
-        // Add annotations at detected positions
-        detection.fields.forEach((field) => {
-          const value = userDataMap[field.fieldType];
-          if (value) {
-            addAnnotation({
-              id: crypto.randomUUID(),
-              type: 'text',
-              x: field.x,
-              y: field.y,
-              content: value,
-              fontSize: settings.fontSize,
-              color: '#000000',
-              pageIndex: 1,
-            });
-          }
-        });
+    let isMounted = true;
 
-        // Add signature at detected signature area
-        if (detection.signatureArea && selectedUser.signature) {
-          addAnnotation({
-            id: crypto.randomUUID(),
-            type: 'signature',
-            x: detection.signatureArea.x,
-            y: detection.signatureArea.y,
-            dataUrl: selectedUser.signature,
-            width: 150,
-            height: 60,
-            pageIndex: 1,
-          });
+    const tryOpenPending = async () => {
+      try {
+        const pending = await PdfOpen.getPendingPdf();
+        if (!isMounted || !pending.available || !pending.base64) return;
+
+        const file = base64ToFile(
+          pending.base64,
+          pending.fileName || 'opened-file.pdf',
+          pending.mimeType || 'application/pdf'
+        );
+
+        if (isLanguageSelected) {
+          clearAll();
+          signatureImagesRef.current.clear();
+          await handleFileSelect(file);
+        } else {
+          setExternalPendingFile(file);
+          setScreen('language');
         }
-
-        toast.success(`זוהו ${detection.fields.length} שדות והפרטים מולאו אוטומטית`);
-      } else {
-        // Fallback: place fields in default positions
-        const baseY = 50;
-        const lineHeight = 30;
-        let yPos = baseY;
-
-        const fieldsToAdd = [
-          { value: `${selectedUser.firstName} ${selectedUser.lastName}` },
-          { value: selectedUser.idNumber },
-          { value: selectedUser.phone },
-          { value: selectedUser.email },
-          { value: `${selectedUser.address}, ${selectedUser.city}` },
-        ].filter(f => f.value && f.value.trim() && f.value !== ', ');
-
-        fieldsToAdd.forEach((field) => {
-          addAnnotation({
-            id: crypto.randomUUID(),
-            type: 'text',
-            x: 50,
-            y: yPos,
-            content: field.value,
-            fontSize: settings.fontSize,
-            color: '#000000',
-            pageIndex: 1,
-          });
-          yPos += lineHeight;
+      } catch (error) {
+        logLocalError({
+          type: 'manual',
+          message: 'Failed opening PDF from Android intent',
+          stack: error instanceof Error ? error.stack : undefined,
+          context: 'android-open-intent',
         });
-
-        if (selectedUser.signature) {
-          addAnnotation({
-            id: crypto.randomUUID(),
-            type: 'signature',
-            x: 50,
-            y: yPos + 20,
-            dataUrl: selectedUser.signature,
-            width: 150,
-            height: 60,
-            pageIndex: 1,
-          });
-        }
-
-        toast.info('לא זוהו שדות - הפרטים הוצבו במיקום ברירת מחדל');
       }
-    } catch (err) {
-      console.error('Auto-fill error:', err);
-      setShowAutoFillDialog(false);
-      setScreen('editor');
-      toast.error('שגיאה בזיהוי שדות');
-    }
-  }, [selectedUser, detectFields, addAnnotation, settings.fontSize]);
+    };
 
-  const handleAutoFillCancel = useCallback(() => {
-    setShowAutoFillDialog(false);
-    setScreen('editor');
+    void tryOpenPending();
+
+    const onFocus = () => {
+      void tryOpenPending();
+    };
+
+    window.addEventListener('focus', onFocus);
+
+    return () => {
+      isMounted = false;
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [isLanguageSelected, handleFileSelect, clearAll]);
+
+  const handleRestoreDraft = useCallback(() => {
+    if (!pendingDraft) return;
+    replaceAll(pendingDraft.annotations as any[]);
+    setCurrentPage(Math.max(1, pendingDraft.page || 1));
+    setShowDraftRestoreDialog(false);
+    setPendingDraft(null);
+    toast.success('העבודה הקודמת שוחזרה מהמכשיר');
+  }, [pendingDraft, replaceAll]);
+
+  const handleDiscardDraft = useCallback(() => {
+    localStorage.removeItem(SESSION_DRAFT_KEY);
+    setShowDraftRestoreDialog(false);
+    setPendingDraft(null);
+    toast.info('טיוטה מקומית נמחקה');
   }, []);
 
   const handlePlaceSignature = useCallback((x: number, y: number) => {
@@ -484,8 +1099,8 @@ export function PDFEditor() {
         const pageAnnotations = annotations.filter(a => a.pageIndex === pageNum);
         renderAnnotationsToCanvas(ctx, pageAnnotations, 2);
         
-        const imgData = canvas.toDataURL('image/jpeg', 0.95);
-        pdf.addImage(imgData, 'JPEG', 0, 0, viewport.width, viewport.height);
+        const imgData = canvas.toDataURL('image/png');
+        pdf.addImage(imgData, 'PNG', 0, 0, viewport.width, viewport.height);
       }
       
       const pdfBlob = pdf.output('blob');
@@ -497,6 +1112,12 @@ export function PDFEditor() {
       
     } catch (err) {
       console.error('Download PDF error:', err);
+      logLocalError({
+        type: 'manual',
+        message: 'PDF download preparation failed',
+        stack: err instanceof Error ? err.stack : undefined,
+        context: 'download-pdf',
+      });
       toast.error('שגיאה ביצירת PDF');
     }
   }, [file, annotations, preloadSignatureImages, renderAnnotationsToCanvas]);
@@ -549,6 +1170,12 @@ export function PDFEditor() {
       
     } catch (err) {
       console.error('Download image error:', err);
+      logLocalError({
+        type: 'manual',
+        message: 'Image download preparation failed',
+        stack: err instanceof Error ? err.stack : undefined,
+        context: 'download-image',
+      });
       toast.error('שגיאה ביצירת תמונה');
     }
   }, [file, currentPage, annotations, preloadSignatureImages, renderAnnotationsToCanvas]);
@@ -654,7 +1281,7 @@ export function PDFEditor() {
       firstCanvas.height = firstVpHi.height;
       const firstCtx = firstCanvas.getContext('2d')!;
       await firstOrigPage.render({ canvasContext: firstCtx, viewport: firstVpHi }).promise;
-      pdf.addImage(firstCanvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, firstVpBase.width, firstVpBase.height);
+      pdf.addImage(firstCanvas.toDataURL('image/png'), 'PNG', 0, 0, firstVpBase.width, firstVpBase.height);
 
       // Render remaining original pages
       for (let i = 2; i <= originalPdfDoc.numPages; i++) {
@@ -667,7 +1294,7 @@ export function PDFEditor() {
         const ctx = canvas.getContext('2d')!;
         await page.render({ canvasContext: ctx, viewport: vpHi }).promise;
         pdf.addPage([vpBase.width, vpBase.height]);
-        pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, vpBase.width, vpBase.height);
+        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, vpBase.width, vpBase.height);
       }
 
       // Render merge pages
@@ -681,7 +1308,7 @@ export function PDFEditor() {
         const ctx = canvas.getContext('2d')!;
         await page.render({ canvasContext: ctx, viewport: vpHi }).promise;
         pdf.addPage([vpBase.width, vpBase.height]);
-        pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, vpBase.width, vpBase.height);
+        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, vpBase.width, vpBase.height);
       }
 
       // Convert merged PDF to blob and then to File
@@ -700,6 +1327,12 @@ export function PDFEditor() {
       toast.success(`מוזג בהצלחה! ${originalPdfDoc.numPages + mergePdfDoc.numPages} עמודים`);
     } catch (err) {
       console.error('Merge error:', err);
+      logLocalError({
+        type: 'manual',
+        message: 'Merge failed',
+        stack: err instanceof Error ? err.stack : undefined,
+        context: 'merge-pdf',
+      });
       toast.error('שגיאה במיזוג קבצים');
     }
   }, [file, clearAll, computeFitScales]);
@@ -717,7 +1350,12 @@ export function PDFEditor() {
     setFitScales({ fitWidth: 1, fitPage: 1 });
     setZoomMode('fit-width');
     setUserZoomFactor(1);
+    setAutoFilledAnnotationIds([]);
+    setDetectedFields([]);
+    setShowDetectedFieldsConfirm(false);
+    setShowNoFieldsDialog(false);
     clearAll();
+    localStorage.removeItem(SESSION_DRAFT_KEY);
     signatureImagesRef.current.clear();
     setScreen('file-upload');
     setShowNewFileConfirm(false);
@@ -730,7 +1368,12 @@ export function PDFEditor() {
     setFitScales({ fitWidth: 1, fitPage: 1 });
     setZoomMode('fit-width');
     setUserZoomFactor(1);
+    setAutoFilledAnnotationIds([]);
+    setDetectedFields([]);
+    setShowDetectedFieldsConfirm(false);
+    setShowNoFieldsDialog(false);
     clearAll();
+    localStorage.removeItem(SESSION_DRAFT_KEY);
     signatureImagesRef.current.clear();
     setSelectedUser(null);
     setScreen('user-selection');
@@ -753,6 +1396,120 @@ export function PDFEditor() {
     setUserZoomFactor(clamped / base);
   }, [getBaseScaleForMode, zoomMode]);
 
+  const handleClearAutoFilledFields = useCallback(() => {
+    autoFilledAnnotationIds.forEach((id) => removeAnnotation(id));
+    setAutoFilledAnnotationIds([]);
+    setShowClearAutoFilledConfirm(false);
+    toast.success(t('toast.autoFillCleared'));
+  }, [autoFilledAnnotationIds, removeAnnotation, t]);
+
+  const handleConfirmDetectedFieldsAutoFill = useCallback(() => {
+    if (!selectedUser || detectedFields.length === 0) {
+      setShowDetectedFieldsConfirm(false);
+      return;
+    }
+
+    const generated = applyAutoFillFromDetectedFields(detectedFields, selectedUser);
+    setDetectedFields([]);
+    setShowDetectedFieldsConfirm(false);
+
+    if (generated.length > 0) {
+      toast.success(t('toast.autoFillFromFields'));
+    } else {
+      toast.info(t('toast.noMatchingFieldsForProfile'));
+    }
+  }, [selectedUser, detectedFields, applyAutoFillFromDetectedFields, t]);
+
+  const handleFillDetectedFields = useCallback(() => {
+    if (detectedFields.length === 0) {
+      toast.info(t('toast.noFormFields'));
+      return;
+    }
+    if (!selectedUser) {
+      toast.info(t('toast.selectUserForFieldFill'));
+      return;
+    }
+
+    const generated = applyAutoFillFromDetectedFields(detectedFields, selectedUser);
+    if (generated.length > 0) {
+      toast.success(t('toast.autoFillFromFields'));
+    } else {
+      toast.info(t('toast.noMatchingFieldsForProfile'));
+    }
+  }, [detectedFields, selectedUser, applyAutoFillFromDetectedFields, t]);
+
+  const handleCreateManualDetectedFields = useCallback(() => {
+    if (detectedFields.length === 0) {
+      toast.info(t('toast.noFormFields'));
+      return;
+    }
+
+    const existingText = annotations.filter((a) => a.type === 'text') as Array<{ pageIndex: number; x: number; y: number }>;
+    const isNearExistingText = (pageIndex: number, x: number, y: number) => {
+      return existingText.some((a) => a.pageIndex === pageIndex && Math.abs(a.x - x) <= 14 && Math.abs(a.y - y) <= 10);
+    };
+
+    let created = 0;
+    detectedFields.forEach((field) => {
+      const x = Math.max(0, field.x + 2);
+      const y = Math.max(0, field.y + 2);
+      if (isNearExistingText(field.pageIndex, x, y)) return;
+
+      const id = crypto.randomUUID();
+      const fontSize = Math.min(settings.fontSize, Math.max(10, Math.floor(field.height * 0.7)));
+      addAnnotation({
+        id,
+        type: 'text',
+        x,
+        y,
+        content: '',
+        width: Math.max(46, field.width - 4),
+        lockWidth: false,
+        direction: 'rtl',
+        fontSize,
+        color: '#000000',
+        pageIndex: field.pageIndex,
+      });
+      created += 1;
+    });
+
+    if (created > 0) {
+      setActiveTool('select');
+      toast.success(t('toast.manualFieldsCreated', { count: String(created) }));
+    } else {
+      toast.info(t('toast.manualFieldsAlreadyExist'));
+    }
+  }, [detectedFields, annotations, settings.fontSize, addAnnotation, setActiveTool, t]);
+
+  const handleSelectUserForFields = useCallback(() => {
+    setScreen('user-selection');
+  }, []);
+
+  const handleSkipAutoFill = useCallback(() => {
+    setDetectedFields([]);
+    setShowDetectedFieldsConfirm(false);
+  }, []);
+
+  const clearAllLocalData = useCallback(() => {
+    localStorage.clear();
+    clearLocalErrorLogs();
+    clearAll();
+    setSelectedUser(null);
+    setEditingUser(null);
+    setFile(null);
+    setCurrentPage(1);
+    setTotalPages(0);
+    setZoomMode('fit-width');
+    setUserZoomFactor(1);
+    setAutoFilledAnnotationIds([]);
+    setDetectedFields([]);
+    setShowDetectedFieldsConfirm(false);
+    setShowNoFieldsDialog(false);
+    setShowClearLocalDataConfirm(false);
+    setScreen('language');
+    toast.success('כל המידע המקומי נמחק מהמכשיר');
+  }, [clearAll]);
+
   // Render based on current screen
   if (screen === 'splash') {
     return <SplashScreen onComplete={handleSplashComplete} duration={2500} />;
@@ -772,6 +1529,7 @@ export function PDFEditor() {
         onDeleteUser={handleDeleteUser}
         onGuestEntry={handleGuestEntry}
         canAddMore={canAddMore}
+        onClearLocalData={() => setShowClearLocalDataConfirm(true)}
       />
     );
   }
@@ -791,19 +1549,6 @@ export function PDFEditor() {
     return (
       <>
         <FileUpload onFileSelect={handleFileSelect} onBack={handleBackToUsers} />
-        {isDetecting && (
-          <LoadingScreen 
-            message="מזהה שדות במסמך..." 
-            subMessage="ממלא פרטים אוטומטית"
-          />
-        )}
-        <AutoFillDialog
-          isOpen={showAutoFillDialog && !isDetecting}
-          user={selectedUser}
-          onConfirm={handleAutoFillConfirm}
-          onCancel={handleAutoFillCancel}
-          isLoading={isDetecting}
-        />
       </>
     );
   }
@@ -825,7 +1570,17 @@ export function PDFEditor() {
         onDeleteSignature={() => { deleteSignature(); toast.success('החתימה נמחקה'); }}
         onDownloadPDF={handleDownloadPDF}
         onDownloadImage={handleDownloadImage}
-        onClearAll={() => { clearAll(); toast.success('כל ההערות נמחקו'); }}
+        onClearAll={() => {
+          clearAll();
+          setAutoFilledAnnotationIds([]);
+          toast.success('כל ההערות נמחקו');
+        }}
+        hasAutoFilledFields={autoFilledAnnotationIds.length > 0}
+        onClearAutoFilledFields={() => setShowClearAutoFilledConfirm(true)}
+        hasDetectedFields={detectedFields.length > 0}
+        onFillDetectedFields={handleFillDetectedFields}
+        onCreateManualDetectedFields={handleCreateManualDetectedFields}
+        onSelectUserForFields={handleSelectUserForFields}
         scale={scale}
         zoomPercent={Math.round(userZoomFactor * 100)}
         zoomMode={zoomMode}
@@ -862,6 +1617,8 @@ export function PDFEditor() {
         toolSettings={settings}
         onPlaceSignature={handlePlaceSignature}
         currentUser={selectedUser}
+        topOffset={toolbarOffset}
+        formFieldHighlights={detectedFields}
       />
 
       <SignatureModal
@@ -890,6 +1647,80 @@ export function PDFEditor() {
           <AlertDialogFooter className="flex-row-reverse gap-2">
             <AlertDialogAction onClick={confirmNewFile}>כן, המשך</AlertDialogAction>
             <AlertDialogCancel>ביטול</AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={showDraftRestoreDialog} onOpenChange={setShowDraftRestoreDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>נמצאה טיוטה מקומית</AlertDialogTitle>
+            <AlertDialogDescription>
+              נמצאה עבודה קודמת על אותו קובץ במכשיר. האם לשחזר אותה?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-row-reverse gap-2">
+            <AlertDialogAction onClick={handleRestoreDraft}>שחזר</AlertDialogAction>
+            <AlertDialogCancel onClick={handleDiscardDraft}>התחל מחדש</AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={showClearLocalDataConfirm} onOpenChange={setShowClearLocalDataConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>מחיקת כל המידע המקומי</AlertDialogTitle>
+            <AlertDialogDescription>
+              פעולה זו מוחקת מהמכשיר את כל המשתמשים, החתימות, ההעדפות והטיוטות המקומיות. אין שליחה לשרת.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-row-reverse gap-2">
+            <AlertDialogAction onClick={clearAllLocalData}>מחק הכל</AlertDialogAction>
+            <AlertDialogCancel>ביטול</AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={showClearAutoFilledConfirm} onOpenChange={setShowClearAutoFilledConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>מעבר לעריכה ידנית</AlertDialogTitle>
+            <AlertDialogDescription>
+              למחוק את כל השדות שמולאו אוטומטית ולהתחיל מילוי ידני מחדש?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-row-reverse gap-2">
+            <AlertDialogAction onClick={handleClearAutoFilledFields}>כן, מחק שדות אוטומטיים</AlertDialogAction>
+            <AlertDialogCancel>ביטול</AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={showDetectedFieldsConfirm} onOpenChange={setShowDetectedFieldsConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>זוהו שדות למילוי</AlertDialogTitle>
+            <AlertDialogDescription>
+              השדות המודגשים בירוק זוהו כניתנים למילוי. האם למלא אותם אוטומטית לפי פרטי המשתמש?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-row-reverse gap-2">
+            <AlertDialogAction onClick={handleConfirmDetectedFieldsAutoFill}>מלא אוטומטית</AlertDialogAction>
+            <AlertDialogCancel onClick={handleSkipAutoFill}>מלא ידנית</AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={showNoFieldsDialog} onOpenChange={setShowNoFieldsDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>לא זוהו שדות למילוי אוטומטי</AlertDialogTitle>
+            <AlertDialogDescription>
+              הקובץ הזה לא כולל שדות טופס שניתנים לזיהוי, לכן יש למלא ידנית.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-row-reverse gap-2">
+            <AlertDialogAction>הבנתי</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -30,6 +30,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'userSelection.cancel': 'ביטול',
     'userSelection.delete': 'מחק',
     'userSelection.clickToStart': 'לחץ על המשתמש על מנת להתחיל לערוך',
+    'userSelection.clearLocalData': 'מחיקת כל המידע המקומי',
 
     // User Form
     'userForm.createTitle': 'יצירת משתמש חדש',
@@ -90,6 +91,10 @@ export const translations: Record<Language, Record<string, string>> = {
     'toolbar.fitWidth': 'התאם לרוחב',
     'toolbar.fitPage': 'התאם לעמוד',
     'toolbar.actualSize': 'גודל אמיתי',
+    'toolbar.manualEdit': 'עריכה ידנית',
+    'toolbar.fillFields': 'מילוי שדות',
+    'toolbar.manualFields': 'שדות ידניים',
+    'toolbar.selectUser': 'בחר משתמש',
     
     // Auto-fill Dialog
     'autoFill.title': 'מילוי אוטומטי',
@@ -118,6 +123,16 @@ export const translations: Record<Language, Record<string, string>> = {
     'toast.imageDownloaded': 'תמונה הורדה בהצלחה',
     'toast.imageError': 'שגיאה ביצירת תמונה',
     'toast.noPDF': 'לא נמצא PDF',
+    'toast.noFormFields': 'קובץ זה לא ניתן למילוי אוטומטי ויש למלא ידנית',
+    'toast.fieldsDetectedCount': 'זוהו {count} שדות טופס בקובץ',
+    'toast.xfaNotSupported': 'זהו כנראה טופס XFA שאינו נתמך באופן מלא. אפשר למלא ידנית.',
+    'toast.formFieldsDetectedNoProfile': 'זוהו שדות בטופס. בחר משתמש כדי למלא אוטומטית, או מלא ידנית.',
+    'toast.autoFillFromFields': 'השדות מולאו אוטומטית לפי טופס ה-PDF',
+    'toast.autoFillCleared': 'השדות שמולאו אוטומטית נמחקו. ניתן למלא ידנית מחדש',
+    'toast.noMatchingFieldsForProfile': 'זוהו שדות אך לא נמצאה התאמה מספקת לפרטי המשתמש',
+    'toast.selectUserForFieldFill': 'לביצוע מילוי שדות יש לבחור משתמש',
+    'toast.manualFieldsCreated': 'נוצרו {count} שדות טקסט ידניים על גבי האזורים המסומנים',
+    'toast.manualFieldsAlreadyExist': 'נראה שהשדות הידניים כבר קיימים במסמך',
     
     // Language Selection
     'language.title': 'בחר שפה',
@@ -137,6 +152,7 @@ export const translations: Record<Language, Record<string, string>> = {
     'userSelection.cancel': 'Cancel',
     'userSelection.delete': 'Delete',
     'userSelection.clickToStart': 'Click on a user to start editing',
+    'userSelection.clearLocalData': 'Clear all local data',
 
     // User Form
     'userForm.createTitle': 'Create New User',
@@ -197,6 +213,10 @@ export const translations: Record<Language, Record<string, string>> = {
     'toolbar.fitWidth': 'Fit Width',
     'toolbar.fitPage': 'Fit Page',
     'toolbar.actualSize': 'Actual Size',
+    'toolbar.manualEdit': 'Manual Edit',
+    'toolbar.fillFields': 'Fill Fields',
+    'toolbar.manualFields': 'Manual Fields',
+    'toolbar.selectUser': 'Select User',
     
     // Auto-fill Dialog
     'autoFill.title': 'Auto-fill',
@@ -225,6 +245,16 @@ export const translations: Record<Language, Record<string, string>> = {
     'toast.imageDownloaded': 'Image downloaded successfully',
     'toast.imageError': 'Error creating image',
     'toast.noPDF': 'No PDF found',
+    'toast.noFormFields': 'This PDF cannot be auto-filled. Please fill it manually.',
+    'toast.fieldsDetectedCount': '{count} form fields were detected in this PDF',
+    'toast.xfaNotSupported': 'This appears to be an XFA form and may not be fully supported. Manual fill is available.',
+    'toast.formFieldsDetectedNoProfile': 'Form fields were detected. Select a user for auto-fill, or fill manually.',
+    'toast.autoFillFromFields': 'Fields were auto-filled from PDF form fields',
+    'toast.autoFillCleared': 'Auto-filled fields were cleared. You can now fill manually',
+    'toast.noMatchingFieldsForProfile': 'Fields were detected but could not be matched to the selected profile',
+    'toast.selectUserForFieldFill': 'Select a user to fill detected fields',
+    'toast.manualFieldsCreated': 'Created {count} manual text fields over detected highlights',
+    'toast.manualFieldsAlreadyExist': 'Manual fields already appear to exist in this document',
     
     // Language Selection
     'language.title': 'Select Language',

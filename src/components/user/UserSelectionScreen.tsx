@@ -33,6 +33,7 @@ interface UserSelectionScreenProps {
   onDeleteUser: (userId: string) => void;
   onGuestEntry: () => void;
   canAddMore: boolean;
+  onClearLocalData: () => void;
 }
 
 export function UserSelectionScreen({
@@ -43,6 +44,7 @@ export function UserSelectionScreen({
   onDeleteUser,
   onGuestEntry,
   canAddMore,
+  onClearLocalData,
 }: UserSelectionScreenProps) {
   const { t, language, setLanguage, direction } = useLanguage();
 
@@ -177,6 +179,15 @@ export function UserSelectionScreen({
           >
             <UserCircle className="w-5 h-5 ml-2" />
             {t('userSelection.guestEntry')}
+          </Button>
+
+          <Button
+            variant="ghost"
+            className="w-full h-12 text-destructive hover:text-destructive bg-white/50 backdrop-blur-sm hover:bg-white/70"
+            onClick={onClearLocalData}
+          >
+            <Trash2 className="w-4 h-4 ml-2" />
+            {t('userSelection.clearLocalData')}
           </Button>
         </div>
       </div>

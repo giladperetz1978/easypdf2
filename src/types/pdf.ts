@@ -5,7 +5,12 @@ export interface TextAnnotation {
   type: 'text';
   x: number;
   y: number;
+  nudgeX?: number;
+  nudgeY?: number;
   content: string;
+  width?: number;
+  lockWidth?: boolean;
+  direction?: 'rtl' | 'ltr';
   fontSize: number;
   color: string;
   pageIndex: number;

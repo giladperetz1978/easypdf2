@@ -55,6 +55,12 @@ export function useAnnotations() {
     setSelectedId(null);
   }, [saveToHistory]);
 
+  const replaceAll = useCallback((nextAnnotations: Annotation[]) => {
+    saveToHistory(nextAnnotations);
+    setAnnotations(nextAnnotations);
+    setSelectedId(null);
+  }, [saveToHistory]);
+
   const undo = useCallback(() => {
     if (historyIndexRef.current > 0) {
       historyIndexRef.current -= 1;
@@ -83,6 +89,7 @@ export function useAnnotations() {
     removeAnnotation,
     getAnnotationsForPage,
     clearAll,
+    replaceAll,
     undo,
     redo,
     canUndo,

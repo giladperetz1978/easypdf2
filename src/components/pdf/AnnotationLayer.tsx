@@ -323,25 +323,54 @@ function TextAnnotationItem({
   scale: number;
   currentUser: UserProfile | null;
 }) {
+  const contentDirection = annotation.direction ?? 'ltr';
+
   return (
     <div
       className={cn(
         "absolute group pointer-events-auto touch-none",
         isSelected && "ring-2 ring-primary rounded"
       )}
-      style={{ left: annotation.x * scale, top: annotation.y * scale }}
+      style={{
+        left: annotation.x * scale + (annotation.nudgeX ?? 0),
+        top: annotation.y * scale + (annotation.nudgeY ?? 0),
+        width: annotation.lockWidth ? (annotation.width ?? 100) * scale : undefined,
+      }}
       onMouseDown={onPointerDown}
       onTouchStart={onPointerDown}
     >
-      <TextAutocomplete
-        value={annotation.content}
-        onChange={(value) => onUpdate(annotation.id, { content: value })}
-        user={currentUser}
-        fontSize={annotation.fontSize}
-        color={annotation.color}
-        scale={scale}
-        isSelected={isSelected}
-      />
+      {annotation.lockWidth && !isSelected ? (
+        <div
+          className="pointer-events-none select-none"
+          style={{
+            width: `${annotation.width ?? 100}px`,
+            minWidth: `${annotation.width ?? 100}px`,
+            fontSize: annotation.fontSize,
+            lineHeight: 1.2,
+            color: annotation.color,
+            direction: contentDirection,
+            textAlign: 'center',
+            whiteSpace: 'nowrap',
+            transform: `scale(${scale})`,
+            transformOrigin: 'top left',
+          }}
+        >
+          {annotation.content}
+        </div>
+      ) : (
+        <TextAutocomplete
+          value={annotation.content}
+          onChange={(value) => onUpdate(annotation.id, { content: value })}
+          user={currentUser}
+          fontSize={annotation.fontSize}
+          color={annotation.color}
+          scale={scale}
+          isSelected={isSelected}
+          minWidth={annotation.width}
+          lockWidth={annotation.lockWidth}
+          directionOverride={annotation.direction}
+        />
+      )}
       {isSelected && (
         <button
           onClick={() => onRemove(annotation.id)}

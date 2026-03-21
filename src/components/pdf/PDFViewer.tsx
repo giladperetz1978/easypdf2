@@ -35,6 +35,15 @@ interface PDFViewerProps {
   onPlaceSignature: (x: number, y: number) => void;
   onScaleChange: (scale: number) => void;
   currentUser: UserProfile | null;
+  topOffset?: number;
+  formFieldHighlights?: Array<{
+    pageIndex: number;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    isSignature: boolean;
+  }>;
 }
 
 export function PDFViewer({
@@ -55,6 +64,8 @@ export function PDFViewer({
   onPlaceSignature,
   onScaleChange,
   currentUser,
+  topOffset = 96,
+  formFieldHighlights = [],
 }: PDFViewerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -154,14 +165,18 @@ export function PDFViewer({
       // Set canvas internal size (multiplied by outputScale for sharpness)
       canvas.width = Math.floor(viewport.width * outputScale);
       canvas.height = Math.floor(viewport.height * outputScale);
+
+      // Use identical CSS dimensions for canvas and overlay layer to avoid zoom drift.
+      const cssWidth = Math.floor(viewport.width);
+      const cssHeight = Math.floor(viewport.height);
       
       // Set CSS size (what user sees)
-      canvas.style.width = Math.floor(viewport.width) + 'px';
-      canvas.style.height = Math.floor(viewport.height) + 'px';
+      canvas.style.width = cssWidth + 'px';
+      canvas.style.height = cssHeight + 'px';
       
       setPageSize({ 
-        width: viewport.width, 
-        height: viewport.height 
+        width: cssWidth,
+        height: cssHeight,
       });
 
       // Use transform matrix for HiDPI - this is the official pdf.js approach
@@ -289,12 +304,17 @@ export function PDFViewer({
   };
 
   const currentAnnotations = annotations.filter(a => a.pageIndex === currentPage);
+  const currentHighlights = formFieldHighlights.filter((f) => f.pageIndex === currentPage);
+  const navTop = Math.max(8, topOffset);
 
   return (
-    <div className="flex flex-col items-center gap-4 pt-20 pb-8">
+    <div className="flex flex-col items-center gap-4 pb-8" style={{ paddingTop: `${topOffset}px` }}>
       {/* Page navigation - fixed on mobile so it's always accessible */}
       {totalPages > 1 && (
-        <div className="flex items-center gap-4 text-sm text-muted-foreground sticky top-0 z-20 bg-background/90 backdrop-blur-sm px-4 py-2 rounded-lg shadow-sm">
+        <div
+          className="flex items-center gap-4 text-sm text-muted-foreground sticky z-20 bg-background/90 backdrop-blur-sm px-4 py-2 rounded-lg shadow-sm"
+          style={{ top: `${navTop}px` }}
+        >
           <button
             onClick={() => onPageChange(Math.max(1, currentPage - 1))}
             disabled={currentPage <= 1}
@@ -363,6 +383,22 @@ export function PDFViewer({
             scale={scale}
             currentUser={currentUser}
           />
+
+          {currentHighlights.map((field, index) => (
+            <div
+              key={`${field.pageIndex}-${field.x}-${field.y}-${index}`}
+              className="absolute pointer-events-none border-2 rounded"
+              style={{
+                left: field.x * scale,
+                top: field.y * scale,
+                width: Math.max(24, field.width * scale),
+                height: Math.max(16, field.height * scale),
+                borderColor: 'rgba(34, 197, 94, 0.95)',
+                backgroundColor: field.isSignature ? 'rgba(34, 197, 94, 0.12)' : 'rgba(34, 197, 94, 0.18)',
+                boxShadow: '0 0 0 1px rgba(34, 197, 94, 0.4) inset',
+              }}
+            />
+          ))}
         </div>
       </div>
     </div>

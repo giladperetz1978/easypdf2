@@ -11,6 +11,9 @@ interface TextAutocompleteProps {
   color: string;
   scale: number;
   isSelected: boolean;
+  minWidth?: number;
+  lockWidth?: boolean;
+  directionOverride?: 'rtl' | 'ltr';
   placeholder?: string;
 }
 
@@ -22,6 +25,9 @@ export function TextAutocomplete({
   color,
   scale,
   isSelected,
+  minWidth,
+  lockWidth,
+  directionOverride,
   placeholder = 'Type here...',
 }: TextAutocompleteProps) {
   const { direction } = useLanguage();
@@ -131,13 +137,13 @@ export function TextAutocomplete({
   // Calculate width based on actual text measurement
   const getTextWidth = () => {
     const lines = value.split('\n');
-    const minWidth = 100;
+    const baseMinWidth = (minWidth ?? 100) * scale;
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     if (!ctx) {
       // Fallback to character count
       const longestLine = lines.reduce((a, b) => a.length > b.length ? a : b, '');
-      return Math.max(longestLine.length * fontSize * scale * 0.6, minWidth);
+      return Math.max(longestLine.length * fontSize * scale * 0.6, baseMinWidth);
     }
     ctx.font = `${fontSize * scale}px sans-serif`;
     let maxWidth = 0;
@@ -145,7 +151,7 @@ export function TextAutocomplete({
       const measured = ctx.measureText(line);
       if (measured.width > maxWidth) maxWidth = measured.width;
     }
-    return Math.max(maxWidth + fontSize * scale, minWidth);
+    return Math.max(maxWidth + fontSize * scale, baseMinWidth);
   };
 
   return (
@@ -165,13 +171,16 @@ export function TextAutocomplete({
           setTimeout(() => setShowSuggestions(false), 150);
         }}
         className="bg-transparent border-none outline-none resize-none overflow-hidden"
+        wrap="off"
         style={{
           fontSize: fontSize * scale,
           color: color,
-          direction: direction,
-          width: getTextWidth(),
-          minWidth: '100px',
+          direction: directionOverride ?? direction,
+          width: lockWidth ? `${(minWidth ?? 100) * scale}px` : getTextWidth(),
+          minWidth: `${(minWidth ?? 100) * scale}px`,
           lineHeight: 1.2,
+          whiteSpace: 'nowrap',
+          textAlign: 'center',
         }}
         placeholder={placeholder}
         rows={1}
