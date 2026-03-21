@@ -22,6 +22,7 @@ import type { UserProfile } from '@/types/user';
 import { clearLocalErrorLogs, logLocalError, registerGlobalLocalErrorLogging } from '@/utils/localErrorLog';
 import { Capacitor } from '@capacitor/core';
 import { PdfOpen, base64ToFile } from '@/plugins/pdfOpen';
+import { PaddleOcr } from '@/plugins/paddleOcr';
 
 type Screen = 'splash' | 'language' | 'user-selection' | 'user-form' | 'file-upload' | 'editor';
 type ZoomMode = 'fit-width' | 'fit-page' | 'actual';
@@ -169,6 +170,18 @@ export function PDFEditor() {
     interface TLine { y: number; items: TItem[]; }
     interface DrawnCell { x: number; y: number; w: number; h: number; }
     interface CellInfo { cell: DrawnCell; text: string; isLabel: boolean; isEmpty: boolean; }
+
+    const renderPageAsBase64 = async (page: pdfjsLib.PDFPageProxy, scale = 1.4) => {
+      if (typeof document === 'undefined') return null;
+      const viewport = page.getViewport({ scale });
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      return canvas.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
+    };
 
     for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum += 1) {
       const page = await pdfDoc.getPage(pageNum);
@@ -414,6 +427,35 @@ export function PDFEditor() {
         }
       } catch {
         // Ignore operator parsing failures and continue with text-based strategies.
+      }
+
+      // Native PaddleOCR path (Phase 1): attempt plugin first on Android for table pages.
+      // If plugin is unavailable or returns no fields, continue with existing strategies.
+      if (!vectorTableDetected && Capacitor.getPlatform() === 'android') {
+        try {
+          const status = await PaddleOcr.isReady();
+          if (status.available) {
+            const imageBase64 = await renderPageAsBase64(page);
+            if (imageBase64) {
+              const paddleResult = await PaddleOcr.detectTableFields({ imageBase64, pageIndex: pageNum });
+              console.log('[PaddleOcr]', {
+                page: pageNum,
+                available: paddleResult.available,
+                tookMs: paddleResult.tookMs,
+                reason: paddleResult.reason,
+                fields: paddleResult.fields?.length || 0,
+              });
+              if (paddleResult.available && paddleResult.fields?.length) {
+                for (const f of paddleResult.fields) {
+                  pushField(f.x, f.y, f.width, f.height, f.label, 'cell');
+                }
+                vectorTableDetected = true;
+              }
+            }
+          }
+        } catch {
+          // Keep silent and continue with current text/vector fallback.
+        }
       }
 
       for (const line of lines) {

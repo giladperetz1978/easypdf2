@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
 	@Override
 	public void onCreate(Bundle savedInstanceState) {
 		registerPlugin(PdfOpenPlugin.class);
+		registerPlugin(PaddleOcrPlugin.class);
 		super.onCreate(savedInstanceState);
 		PdfOpenPlugin.captureIntent(getIntent());
 	}
